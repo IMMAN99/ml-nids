@@ -83,14 +83,14 @@ A model that predicts `Benign` for every flow scores **89.4% accuracy** and dete
 
 | Tool | Purpose | Version note |
 |---|---|---|
-| Google Colab (CPU runtime) | Compute: 2 vCPU, ~12 GB RAM, ~108 GB disk | Free tier. Sessions are temporary. |
+| Google Colab | Compute. CPU runtime (2 vCPU, ~12 GB RAM) for writing code on samples; **L4 GPU runtime** (more RAM and cores) for heavy runs | L4 uses paid compute units every connected minute. Sessions are temporary. |
 | Java (OpenJDK) | Runtime for Spark | Colab ships OpenJDK 21. |
 | PySpark (MLlib, Spark SQL) | Distributed processing and ML | `pyspark==4.0.*`. Spark 4 officially supports Java 21. Do **not** use 3.5 on Java 21. |
-| xgboost (`xgboost.spark`) | XGBoost estimator inside Spark | Latest; `SparkXGBClassifier`. |
+| xgboost (`xgboost.spark`) | XGBoost estimator inside Spark | Latest; `SparkXGBClassifier`. On L4: `device="cuda"`, `num_workers=1`. The only part of the pipeline that uses the GPU (MLlib is CPU-only). |
 | pandas, matplotlib, seaborn | Small result tables and charts | Use only on aggregated or sampled data. |
-| Google Drive | Persistent storage: raw chunks, processed data, models, reports | Path: `MyDrive/Big Data/Project/ML-NIDS`. |
-| GitHub (private repo `ml-nids`) | Version control for notebooks, code and reports | Notebooks committed with outputs. |
-| Hugging Face Hub (`huggingface_hub`) | Backup source of the parquet chunks | `hf download` CLI. |
+| Google Drive | Persistent storage: processed data, models, reports (**not** the raw chunks) | Path: `MyDrive/Big Data/Project/ML-NIDS`. |
+| GitHub (repo `ml-nids`) | Version control for notebooks, code, result tables and figures | Notebooks committed with outputs. Edit `.md` files on GitHub, not in Drive. |
+| Hugging Face Hub (`huggingface_hub`) | **Main source** of the 12 parquet chunks, downloaded each session | `hf download` CLI; verify row counts after download. |
 
 ---
 
@@ -102,15 +102,14 @@ ml-nids/
 ├── PROJECT_PLAN.md            # this file
 ├── .gitignore                 # ignores data/, models/*, *.parquet
 ├── notebooks/
-│   ├── 00_setup.ipynb
-│   ├── 01_load.ipynb
-│   ├── 02_eda.ipynb
-│   ├── 03_clean.ipynb
-│   ├── 04_features.ipynb
-│   ├── 05_sampling.ipynb
-│   ├── 06_models.ipynb
-│   ├── 07_evaluation.ipynb
-│   └── 08_interpretation.ipynb
+│   ├── 00_setup.ipynb          # Phases 0–1
+│   ├── 01_eda.ipynb            # Phase 2
+│   ├── 02_clean.ipynb          # Phase 3
+│   ├── 03_sampling.ipynb       # Phase 5
+│   ├── 04_features.ipynb       # Phase 4
+│   ├── 05_models.ipynb         # Phase 6
+│   ├── 06_evaluation.ipynb     # Phase 7
+│   └── 07_interpretation.ipynb # Phase 8
 ├── src/
 │   ├── config.py              # paths, seed, label maps, column lists
 │   ├── spark_session.py       # get_spark()
@@ -144,7 +143,7 @@ models/*
 
 ## 5. Phases
 
-> Week numbering: W1 = Nov 22–28, 2026. Status as of Nov 28 is marked with [x].
+> Week numbering: W1 = Nov 22–28, 2026. Status as of Dec 8 is marked with [x]. Dates revised on Dec 8 (Phase 3 started 5 days late).
 
 > **Scope for the Dec 29 deadline**
 > - Tuning: `TrainValidationSplit` only, ≤ 6 parameter combinations per model. No `CrossValidator`.
@@ -170,11 +169,14 @@ models/*
 ```python
 from pyspark.sql import SparkSession
 
+import os
+ram_gb = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") // 2**30
+cores = os.cpu_count()
 spark = (SparkSession.builder
          .appName("ML-NIDS")
          .master("local[*]")
-         .config("spark.driver.memory", "10g")
-         .config("spark.sql.shuffle.partitions", "32")
+         .config("spark.driver.memory", f"{int(ram_gb * 0.75)}g")   # fits CPU and L4 runtimes
+         .config("spark.sql.shuffle.partitions", str(cores * 4))
          .config("spark.driver.maxResultSize", "2g")
          .getOrCreate())
 ```
@@ -190,23 +192,23 @@ spark = (SparkSession.builder
 - [x] Verify each copy: size must match the Drive file and the file must end with the `PAR1` footer; re-copy on mismatch
 - [x] Read with Spark; confirm 48,182,782 rows and 323 columns
 - [x] Save `label_counts.csv` to `reports/`
-- [ ] Document the Hugging Face fallback (`hf download init5iv3/BCCC-CSE-CIC-IDS2018 ...`) in `data/README.md`
+- [ ] Switch the data source to Hugging Face (`hf download init5iv3/BCCC-CSE-CIC-IDS2018 --repo-type dataset --local-dir /content/data --include "*.parquet"`) and verify the 12 row counts
+- [ ] After verification: delete `dataset/` from Drive and empty the trash (Drive was full; result files stopped syncing)
 
 ```python
-import os, shutil
-def verified_copy(src_dir, dst_dir="/content/data"):
-    os.makedirs(dst_dir, exist_ok=True)
-    for f in sorted(x for x in os.listdir(src_dir) if x.endswith(".parquet")):
-        s, d = f"{src_dir}/{f}", f"{dst_dir}/{f}"
-        good = os.path.exists(d) and os.path.getsize(d) == os.path.getsize(s)
-        if good:
-            with open(d, "rb") as fh: fh.seek(-4, 2); good = fh.read() == b"PAR1"
-        if not good: shutil.copy(s, d)
-
-df = spark.read.parquet("/content/data/*.parquet")
+import glob, os
+import pyarrow.parquet as pq
+EXPECTED = {"chunk_01": 8431079, "chunk_02": 1245697, "chunk_03": 1230805, "chunk_04": 460,
+            "chunk_05": 8141319, "chunk_06": 3691496, "chunk_07": 414, "chunk_08": 9301040,
+            "chunk_09": 4227353, "chunk_10": 4340698, "chunk_11": 2167183, "chunk_12": 5405238}
+files = {os.path.basename(p)[:-8]: p
+         for p in glob.glob("/content/data/**/chunk_*.parquet", recursive=True)}
+for name, n in EXPECTED.items():
+    assert name in files and pq.ParquetFile(files[name]).metadata.num_rows == n, name
+df = spark.read.parquet(*sorted(files.values()))   # 48,182,782 rows
 ```
 
-**Deliverables:** `01_load.ipynb`, `reports/label_counts.csv`.
+**Deliverables:** `00_setup.ipynb`, `reports/label_counts.csv`.
 
 ### Phase 2: Exploratory Data Analysis
 **Goal:** understand data quality and class structure before transforming anything.
@@ -220,12 +222,13 @@ df = spark.read.parquet("/content/data/*.parquet")
 - [x] ~~Count exact duplicate rows~~ → moved to Phase 3 (deduplication step records rows before/after)
 - [x] ~~Correlation heatmap~~ → moved to Phase 4 (correlation filter)
 - [x] ~~Constant / near-constant columns~~ → moved to Phase 4 (variance filter)
+- [x] Result tables in `reports/`, charts in `figures/` on GitHub
 
-**Deliverables:** `02_eda.ipynb`, `reports/*.csv`, `figures/*.png`, written findings.
+**Deliverables:** `01_eda.ipynb`, `reports/*.csv`, `figures/*.png`, written findings.
 
 ### Phase 3: Cleaning and Preprocessing
 **Goal:** a clean, numeric, leakage-free dataset with binary and multi-class labels.
-**Owner:** Iman | **Weeks:** W2, cleaned parquet on Drive by **Dec 4**
+**Owner:** Iman | **Weeks:** W3, cleaned parquet on Drive by **Dec 10**
 
 - [ ] Drop leakage/ID columns: `flow_id`, `timestamp`, `src_ip`, `dst_ip`, `src_port`
 - [ ] Decide on `dst_port`: drop it by default; run the with/without experiment in Phase 7 if time allows
@@ -251,13 +254,13 @@ df = (df.drop(*IDS)
                     (F.col("handshake_duration") == "not a complete handshake").cast("int")))
 ```
 
-**Deliverables:** `03_clean.ipynb`, `src/cleaning.py`, `reports/cleaning_summary.csv`.
+**Deliverables:** `02_clean.ipynb`, `src/cleaning.py`, `reports/cleaning_summary.csv`.
 
 ### Phase 4: Feature Selection
 **Goal:** cut 323 columns down to ~30–50 informative features and mark which features detect which attacks.
-**Owner:** Taha | **Weeks:** W3, feature list frozen by **Dec 11**
+**Owner:** Taha | **Weeks:** W3, feature list frozen by **Dec 14**
 
-- [ ] Build the code on a 1% dev sample (`df.sample(0.01, seed=42)`) while the train split is being prepared; re-run on the train split on Dec 9
+- [ ] Build the code on a 1% dev sample (`df.sample(0.01, seed=42)`) while the train split is being prepared; re-run on the train split on Dec 12
 - [ ] Variance filter: drop columns with `stddev == 0`, and near-constant columns where >99.9% of values are identical
 - [ ] Correlation filter: on a 500k stratified sample, compute `pyspark.ml.stat.Correlation`; for each pair with |r| > 0.95, drop one
 - [ ] Rank the remaining features with Random Forest `featureImportances` on the balanced train split
@@ -270,7 +273,7 @@ df = (df.drop(*IDS)
 
 ### Phase 5: Handling Imbalance and Splitting
 **Goal:** training data that fits in Colab memory and does not let Benign dominate, plus honest test sets.
-**Owner:** Iman | **Weeks:** W2–W3, splits on Drive by **Dec 9**
+**Owner:** Iman | **Weeks:** W3, splits on Drive by **Dec 12**
 
 - [ ] Hold out a natural-distribution test set first (2–5M rows, ~89/11 mix) and never touch it before Phase 7
 - [ ] Build the working set with `sampleBy("label", fractions, seed=42)`:
@@ -294,11 +297,11 @@ mapping = F.create_map([F.lit(x) for kv in w.items() for x in kv])
 train = train.withColumn("weight", mapping[F.col("label")])
 ```
 
-**Deliverables:** `05_sampling.ipynb`, parquet splits on Drive, `reports/split_summary.csv`.
+**Deliverables:** `03_sampling.ipynb`, parquet splits on Drive, `reports/split_summary.csv`.
 
 ### Phase 6: Modeling
 **Goal:** train and tune DT → RF → XGBoost for both tasks.
-**Owner:** Both (Iman: binary, Taha: multi-class) | **Weeks:** W4, all models saved by **Dec 19**
+**Owner:** Both (Iman: binary, Taha: multi-class) | **Weeks:** W4, all models saved by **Dec 20**
 
 - [ ] Assemble the selected features with `VectorAssembler` inside a `Pipeline`
 - [ ] **Decision Tree** (`DecisionTreeClassifier`, `weightCol`): baseline; tune `maxDepth` and `minInstancesPerNode`
@@ -307,20 +310,21 @@ train = train.withColumn("weight", mapping[F.col("label")])
   - binary: use `scale_pos_weight = n_benign / n_attack`
   - multi-class: use `weight_col="weight"` (`scale_pos_weight` applies to binary only)
 - [ ] Tune with `TrainValidationSplit` on `val`, ≤ 6 combinations per model
-- [ ] Start long training runs overnight; save each model to Drive in the same cell
+- [ ] Run training on the L4 runtime; start long runs overnight; save each model to Drive in the same cell
 - [ ] Log the training time of every model
 - [ ] Save the fitted pipelines to `ML-NIDS/models/` on Drive
 
 ```python
 from xgboost.spark import SparkXGBClassifier
 xgb = SparkXGBClassifier(features_col="features", label_col="label_idx",
-                         weight_col="weight", num_workers=2,
+                         weight_col="weight", num_workers=1,
+                         device="cuda",   # L4 GPU; remove on a CPU runtime
                          tree_method="hist", max_depth=8, n_estimators=300)
 model = xgb.fit(train_vec)
 model.write().overwrite().save(f"{BASE}/models/xgb_multiclass")
 ```
 
-**Deliverables:** `06_models.ipynb`, saved models on Drive, `reports/training_times.csv`.
+**Deliverables:** `05_models.ipynb`, saved models on Drive, `reports/training_times.csv`.
 
 ### Phase 7: Evaluation and Comparison
 **Goal:** compare all models fairly and measure realistic false-alarm rates.
@@ -349,7 +353,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 
 > Note: MLlib's `"f1"` metric is weighted, not macro. Use the mean of `fMeasureByLabel` as above. Check which index `StringIndexer` gave to `Benign` before using `setMetricLabel(0.0)`.
 
-**Deliverables:** `07_evaluation.ipynb`, `src/evaluate.py`, `reports/model_comparison.csv`, confusion-matrix figures.
+**Deliverables:** `06_evaluation.ipynb`, `src/evaluate.py`, `reports/model_comparison.csv`, confusion-matrix figures.
 
 ### Phase 8: Interpretation
 **Goal:** explain why the models make their decisions.
@@ -360,7 +364,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 - [ ] Link the important features to attack behavior (e.g. SYN/IAT features for DoS, payload features for Web_Attack)
 - [ ] Summarize interpretability vs. performance trade-offs across the three models
 
-**Deliverables:** `08_interpretation.ipynb`, `reports/dt_rules.txt`, `figures/importance_rf.png`, `figures/importance_xgb.png`.
+**Deliverables:** `07_interpretation.ipynb`, `reports/dt_rules.txt`, `figures/importance_rf.png`, `figures/importance_xgb.png`.
 
 ### Phase 9: Final Report, Presentation and Repo Cleanup
 **Goal:** submit a complete, reproducible project.
@@ -397,15 +401,15 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 | Week | Dates | Iman | Taha | Milestone |
 |---|---|---|---|---|
 | W1 | Nov 22–28 | Phases 0, 1, 2 (first pass) | Repo/Drive access | Data loaded, EDA outputs saved ✅ |
-| W2 | Nov 29–Dec 5 | Phase 3 cleaning → cleaned parquet on Drive by Dec 4 | Phase 2 findings, duplicates, correlations (by Dec 2); Phase 4 code on 1% dev sample | **Dec 5: cleaned dataset** |
-| W3 | Dec 6–12 | Phase 5 splits + weights (by Dec 9); write report: Data + Cleaning | Phase 4 feature report (by Dec 11) on Iman's train split | **Dec 12: splits + feature list frozen** |
-| W4 | Dec 13–19 | Phase 6 binary: DT, RF, XGBoost | Phase 6 multi-class: DT, RF, XGBoost | **Dec 19: all models saved** |
-| W5 | Dec 20–24 | Phase 7 evaluation, comparison table, Experiment B | Phase 8 rules + importance plots; write report: Features, Interpretation | **Dec 24: code freeze** |
+| W2 | Nov 29–Dec 5 | EDA re-run on complete data, findings written | — | EDA done ✅ (cleaning slipped) |
+| W3 | Dec 6–12 | Dec 8: switch to Hugging Face, free Drive. Phase 3 cleaning (by **Dec 10**), Phase 5 splits + weights (by **Dec 12**); write report: Data + Cleaning | Phase 4 code on 1% dev sample | **Dec 10: cleaned dataset; Dec 12: splits** |
+| W4 | Dec 13–20 | Phase 6 binary: DT, RF, XGBoost (L4) | Phase 4 feature report on the train split (by **Dec 14**), then Phase 6 multi-class (L4) | **Dec 14: feature list frozen; Dec 20: all models saved** |
+| W5 | Dec 21–24 | Phase 7 evaluation, comparison table, Experiment B | Phase 8 rules + importance plots; write report: Features, Interpretation | **Dec 24: code freeze** |
 | — | Dec 25–26 | Report: Results + Conclusion | Slides 1–15 from `figures/` | Full drafts |
 | — | Dec 27–28 | Review Taha's sections, repo cleanup, tag `v1.0` | Review Iman's sections | Rehearse twice |
 | — | **Dec 29** | — | — | **Submit + present** |
 
-**Critical path:** cleaning (Dec 5) → splits (Dec 9) → feature list (Dec 11) → models (Dec 19) → evaluation (Dec 24). A delay in any of these moves every later date.
+**Critical path:** cleaning (Dec 10) → splits (Dec 12) → feature list (Dec 14) → models (Dec 20) → evaluation (Dec 24). A delay in any of these moves every later date.
 
 ---
 
@@ -430,11 +434,13 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Tight schedule (31 days from Nov 29) | Unfinished phases | Parallel tracks, fixed milestones (Dec 5 / 9 / 12 / 19 / 24), scope cuts in Section 5 |
-| Colab RAM (~12 GB) | Out-of-memory crashes | `driver.memory=10g`; sample the data; select columns early; never call `toPandas()` on large data |
+| Tight schedule (5 days already lost by Dec 8) | Unfinished phases | Parallel tracks, fixed milestones (Dec 10 / 12 / 14 / 20 / 24), scope cuts in Section 5 |
+| Drive storage full | Results written from Colab silently fail to sync (happened Dec 1) | Raw data from Hugging Face, not Drive; keep only small results on Drive; commit result files to GitHub |
+| L4 compute units run out | No GPU/high-RAM runtime for training | Write code on CPU runtime with 1% sample; use L4 only for full runs; disconnect immediately after |
+| Colab RAM (~12 GB on CPU runtime) | Out-of-memory crashes | Spark memory sized to 75% of RAM automatically; sample the data; select columns early; never call `toPandas()` on large data |
 | Colab session limits and disconnects | Lost work mid-run | Save results to Drive after each step; split work into short notebooks; keep processed splits on Drive |
 | Data size (16.8 GB parquet) | Slow scans | Compute many aggregates in one pass; rely on column pruning; use a 1% dev sample while writing code |
-| Corrupted copy from Drive | Read errors (e.g. truncated `chunk_05`) | Verified copy (size + `PAR1` footer check); Hugging Face fallback |
+| Corrupted or incomplete data files | Read errors or silently missing rows (e.g. truncated `chunk_05`) | Check all 12 row counts (parquet footer) and total 48,182,782 before any analysis |
 | Severe class imbalance | Model ignores rare attacks | Merge/drop micro-classes, undersample Benign, use class weights, select models by macro-F1 |
 | Data leakage (IPs, ports, IDs, timestamps) | Inflated, fake results | Drop ID columns; deduplicate before splitting; `dst_port` ablation if time allows |
 | Label noise in simulated data | Wrong labels limit max performance | Inspect confused classes in error analysis; report it as a limitation |
@@ -444,7 +450,8 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 
 ## 9. Colab Practical Tips
 
-- **Start every notebook the same way:** install, mount Drive, verified copy, start Spark. Keep this in `src/`.
+- **Start every notebook the same way:** install, download from Hugging Face, check 12 row counts, mount Drive, start Spark.
+- **Runtime choice:** CPU runtime for writing code on the 1% sample; L4 runtime only for full-data runs and training. *Runtime → Disconnect and delete runtime* right after.
 - **Dev sample first:** build and debug code on `df.sample(0.01, seed=42)`, then run once on the full data.
 - **Cache only what you reuse and what fits:** `train.cache()` after sampling is fine; caching the full 48M × 323 table is not.
 - **Checkpoint to Drive:** after each expensive step, `write.mode("overwrite").parquet(f"{BASE}/processed/...")`, then read it back in the next notebook.

@@ -1,0 +1,15 @@
+label,count
+Benign,43092133
+DDoS_HOIC,2164586
+DoS_HULK,1824450
+DDoS_LOIC_HTTP,289527
+Bot,286099
+Brute_Force_FTP,193360
+Brute_Force_SSH,188444
+DoS_SlowHTTP,105550
+DoS_Golden_Eye,29485
+DoS_Slowloris,8269
+Brute_Force_Web,536
+Brute_Force_XSS,232
+SQL_Injection,106
+Infiltration,5
