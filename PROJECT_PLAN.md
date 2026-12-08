@@ -236,7 +236,7 @@ df = spark.read.parquet(*sorted(files.values()))   # 48,182,782 rows
 - [ ] Convert the 18 string-typed numeric columns to double with `try_cast` (non-numeric text becomes null)
 - [ ] Replace ±inf, NaN and null with one sentinel (`-1e9`) that is lower than every real value; `-1` is not safe because skewness and `delta_start` can be negative
 - [ ] **Do not drop columns for having many missing values.** The paper (Sect. 5.6) shows the new NTLFlowLyzer features (skewness, CoV, delta) dominate the most informative features; Phase 4 decides which columns stay
-- [ ] Check `protocol`: drop it if every flow is TCP (NTLFlowLyzer is TCP-only); otherwise encode with `StringIndexer`
+- [x] Check `protocol`: 100% TCP on the 1% sample → dropped
 - [ ] Exclude the 4 small classes (`Brute_Force_Web`, `Brute_Force_XSS`, `SQL_Injection`, `Infiltration`) → 10 classes
 - [ ] Create `is_attack` (binary) and `label_idx` (multi-class, via `StringIndexer`)
 - [ ] Remove exact duplicates; record rows before and after; count rows with identical features but different labels (label noise)
@@ -281,8 +281,8 @@ df = (df.drop(*IDS)
   - cap `DDoS_HOIC` and `DoS_HULK` at ~300k each
   - Benign ~1–1.5M
 - [ ] Split the working set 70/15/15 within each class → `train`, `val`, `test_balanced`
-- [ ] Add a class-weight column (`weightCol`): `total / (k × count_c)`; also test a square-root-softened version
-- [ ] Save all splits to `ML-NIDS/processed/` on Drive as parquet
+- [ ] Class-weight column (`weightCol`) computed from `train` at the start of Phase 6: `total / (k × count_c)`; also test a square-root-softened version
+- [ ] Save all splits to `ML-NIDS/processed/splits` on Drive as one parquet partitioned by `split` (runs in `02_clean.ipynb`, same session as cleaning, because the full cleaned data only exists on Colab's local disk)
 - [ ] Record class counts for every split in `reports/split_summary.csv`
 - [ ] SMOTE is **not used**:
   - Spark has no native implementation
@@ -297,7 +297,7 @@ mapping = F.create_map([F.lit(x) for kv in w.items() for x in kv])
 train = train.withColumn("weight", mapping[F.col("label")])
 ```
 
-**Deliverables:** `03_sampling.ipynb`, parquet splits on Drive, `reports/split_summary.csv`.
+**Deliverables:** Step 7 of `02_clean.ipynb`, parquet splits on Drive, `reports/split_summary.csv`.
 
 ### Phase 6: Modeling
 **Goal:** train and tune DT → RF → XGBoost for both tasks.
