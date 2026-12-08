@@ -230,17 +230,17 @@ df = spark.read.parquet(*sorted(files.values()))   # 48,182,782 rows
 **Goal:** a clean, numeric, leakage-free dataset with binary and multi-class labels.
 **Owner:** Iman | **Weeks:** W3, cleaned parquet on Drive by **Dec 10**
 
-- [ ] Drop leakage/ID columns: `flow_id`, `timestamp`, `src_ip`, `dst_ip`, `src_port`
-- [ ] Decide on `dst_port`: drop it by default; run the with/without experiment in Phase 7 if time allows
-- [ ] Add a flag `incomplete_handshake` = 1 where `handshake_duration == "not a complete handshake"`
-- [ ] Convert the 18 string-typed numeric columns to double with `try_cast` (non-numeric text becomes null)
-- [ ] Replace ±inf, NaN and null with one sentinel (`-1e9`) that is lower than every real value; `-1` is not safe because skewness and `delta_start` can be negative
-- [ ] **Do not drop columns for having many missing values.** The paper (Sect. 5.6) shows the new NTLFlowLyzer features (skewness, CoV, delta) dominate the most informative features; Phase 4 decides which columns stay
+- [x] Drop leakage/ID columns: `flow_id`, `timestamp`, `src_ip`, `dst_ip`, `src_port`
+- [x] Decide on `dst_port`: drop it by default; run the with/without experiment in Phase 7 if time allows
+- [x] Add a flag `incomplete_handshake` = 1 where `handshake_duration == "not a complete handshake"`
+- [x] Convert the 18 string-typed numeric columns to double with `try_cast` (non-numeric text becomes null)
+- [x] Replace ±inf, NaN and null with one sentinel (`-1e9`) that is lower than every real value; `-1` is not safe because skewness and `delta_start` can be negative
+- [x] **Do not drop columns for having many missing values.** The paper (Sect. 5.6) shows the new NTLFlowLyzer features (skewness, CoV, delta) dominate the most informative features; Phase 4 decides which columns stay
 - [x] Check `protocol`: 100% TCP on the 1% sample → dropped
-- [ ] Exclude the 4 small classes (`Brute_Force_Web`, `Brute_Force_XSS`, `SQL_Injection`, `Infiltration`) → 10 classes
-- [ ] Create `is_attack` (binary) and `label_idx` (multi-class, via `StringIndexer`)
-- [ ] Remove exact duplicates; record rows before and after; count rows with identical features but different labels (label noise)
-- [ ] Write the cleaned data to parquet; save a row-count summary to `reports/cleaning_summary.csv`
+- [x] Exclude the 4 small classes (`Brute_Force_Web`, `Brute_Force_XSS`, `SQL_Injection`, `Infiltration`) → 10 classes
+- [x] Create `is_attack` (binary) and `label_idx` (multi-class, via `StringIndexer`)
+- [x] Remove exact duplicates; record rows before and after; count rows with identical features but different labels (label noise)
+- [x] Write the cleaned data to parquet; save a row-count summary to `reports/cleaning_summary.csv`
 
 ```python
 from pyspark.sql import functions as F
@@ -252,6 +252,8 @@ df = (df.drop(*IDS)
         .withColumn("incomplete_handshake",
                     (F.col("handshake_duration") == "not a complete handshake").cast("int")))
 ```
+
+**Results (Dec 9):** 48,182,782 → 44,302,493 rows, 318 columns. 879 rows of the 4 small classes excluded; 3,879,410 exact duplicates removed (3,879,172 of them Benign, about 9% of Benign); 0 rows with identical features but different labels; lowest real value −33,264,237, so the `-1e9` sentinel is safe; `protocol` 100% TCP → dropped. Full cleaned data checkpointed to Drive `processed/clean` (20 GB).
 
 **Deliverables:** `02_clean.ipynb`, `src/cleaning.py`, `reports/cleaning_summary.csv`.
 
@@ -274,17 +276,17 @@ df = (df.drop(*IDS)
 **Goal:** training data that fits in Colab memory and does not let Benign dominate, plus honest test sets.
 **Owner:** Iman | **Weeks:** W3, splits on Drive by **Dec 12**
 
-- [ ] Note for the report: the paper used 6M Benign + all attack flows with a 70/30 split; we use less Benign because of Colab memory, and 70/15/15 because we need a validation set for tuning
-- [ ] Hold out a natural-distribution test set first (2–5M rows, ~89/11 mix) and never touch it before Phase 7
-- [ ] Build the working set with `sampleBy("label", fractions, seed=42)`:
+- [x] Note for the report: the paper used 6M Benign + all attack flows with a 70/30 split; we use less Benign because of Colab memory, and 70/15/15 because we need a validation set for tuning
+- [x] Hold out a natural-distribution test set first (2–5M rows, ~89/11 mix) and never touch it before Phase 7
+- [x] Build the working set with `sampleBy("label", fractions, seed=42)`:
   - keep all rows of the small classes
   - cap `DDoS_HOIC` and `DoS_HULK` at ~300k each
   - Benign ~1–1.5M
-- [ ] Split the working set 70/15/15 within each class → `train`, `val`, `test_balanced`
+- [x] Split the working set 70/15/15 within each class → `train`, `val`, `test_balanced`
 - [ ] Class-weight column (`weightCol`) computed from `train` at the start of Phase 6: `total / (k × count_c)`; also test a square-root-softened version
-- [ ] Save all splits to `ML-NIDS/processed/splits` on Drive as one parquet partitioned by `split` (runs in `02_clean.ipynb`, same session as cleaning, because the full cleaned data only exists on Colab's local disk)
-- [ ] Record class counts for every split in `reports/split_summary.csv`
-- [ ] SMOTE is **not used**:
+- [x] Save all splits to `ML-NIDS/processed/splits` on Drive as one parquet partitioned by `split` (runs in `02_clean.ipynb`, same session as cleaning, because the full cleaned data only exists on Colab's local disk)
+- [x] Record class counts for every split in `reports/split_summary.csv`
+- [x] SMOTE is **not used**:
   - Spark has no native implementation
   - synthetic flows in a ~40-dimensional space built from a few hundred real samples are unreliable
   - the dataset is large enough that undersampling plus class weights covers the need
@@ -296,6 +298,8 @@ w = {c: total / (k * n) for c, n in counts.items()}
 mapping = F.create_map([F.lit(x) for kv in w.items() for x in kv])
 train = train.withColumn("weight", mapping[F.col("label")])
 ```
+
+**Results (Dec 9):** train 2,200,939 / val 471,219 / test_balanced 471,686 rows (working set), test_natural 2,213,358 rows (5% of all cleaned flows, 11.5% attacks). Smallest class in train: DoS_Slowloris 5,542.
 
 **Deliverables:** Step 7 of `02_clean.ipynb`, parquet splits on Drive, `reports/split_summary.csv`.
 
@@ -403,7 +407,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 |---|---|---|---|---|
 | W1 | Nov 22–28 | Phases 0, 1, 2 (first pass) | Repo/Drive access | Data loaded, EDA outputs saved ✅ |
 | W2 | Nov 29–Dec 5 | EDA re-run on complete data, findings written | — | EDA done ✅ (cleaning slipped) |
-| W3 | Dec 6–12 | Dec 8: switch to Hugging Face, free Drive. Phase 3 cleaning (by **Dec 10**), Phase 5 splits + weights (by **Dec 12**); write report: Data + Cleaning | Phase 4 code on 1% dev sample | **Dec 10: cleaned dataset; Dec 12: splits** |
+| W3 | Dec 6–12 | Dec 8: switch to Hugging Face, free Drive. Phase 3 cleaning + Phase 5 splits **done Dec 9** ✅; write report: Data + Cleaning | Phase 4 code on 1% dev sample, then on `train` | **Dec 10: cleaned dataset; Dec 12: splits** (both done Dec 9) |
 | W4 | Dec 13–20 | Phase 6 binary: DT, RF, XGBoost (L4) | Phase 4 feature report on the train split (by **Dec 14**), then Phase 6 multi-class (L4) | **Dec 14: feature list frozen; Dec 20: all models saved** |
 | W5 | Dec 21–24 | Phase 7 evaluation, comparison table, Experiment B | Phase 8 rules + importance plots; write report: Features, Interpretation | **Dec 24: code freeze** |
 | — | Dec 25–26 | Report: Results + Conclusion | Slides 1–15 from `figures/` | Full drafts |
