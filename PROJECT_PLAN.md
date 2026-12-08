@@ -217,9 +217,9 @@ df = spark.read.parquet("/content/data/*.parquet")
 - [x] Incomplete-handshake share per label → `handshake_by_label.csv`
 - [x] Medians of key features per label and box plots from a stratified sample (~2,000 per class)
 - [x] Review all charts and tables; write 5–8 findings in the notebook
-- [ ] Count exact duplicate rows (excluding ID columns), overall and per label
-- [ ] Correlation heatmap of numeric features on a 500k-row stratified sample
-- [ ] Note which columns are constant or near-constant
+- [x] ~~Count exact duplicate rows~~ → moved to Phase 3 (deduplication step records rows before/after)
+- [x] ~~Correlation heatmap~~ → moved to Phase 4 (correlation filter)
+- [x] ~~Constant / near-constant columns~~ → moved to Phase 4 (variance filter)
 
 **Deliverables:** `02_eda.ipynb`, `reports/*.csv`, `figures/*.png`, written findings.
 
