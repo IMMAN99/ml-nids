@@ -49,9 +49,9 @@ This project builds a scalable PySpark pipeline that analyzes the BCCC-CSE-CIC-I
 | Infiltration | 5 | <0.01% |
 
 **Class decisions for multi-class:**
-- Merge `Brute_Force_Web`, `Brute_Force_XSS` and `SQL_Injection` into `Web_Attack` (874 flows).
-- Drop `Infiltration`: 5 samples is too few to learn from or to evaluate.
-- Result: **11 classes**.
+- Exclude `Brute_Force_Web`, `Brute_Force_XSS`, `SQL_Injection` and `Infiltration` (879 flows in total), exactly as the dataset authors did: these classes are kept in the files but excluded from analysis because they have too few flows (Shafi et al. 2025, Sect. 3.1).
+- Result: **10 classes** (Benign + 9 attacks), the same set as the paper's Table 6, so our results can be compared directly with the published model.
+- Note: the paper's Table 2 lists SlowHTTP = 289,527 and DDoS LOIC = 105,550; our data has the reverse. Our EDA behavior (SlowHTTP: 100% incomplete handshakes) fits the data labels, so we treat the paper table as a likely typo and mention it in the report.
 
 ### 2.3 Metrics
 
@@ -235,8 +235,9 @@ df = spark.read.parquet(*sorted(files.values()))   # 48,182,782 rows
 - [ ] Add a flag `incomplete_handshake` = 1 where `handshake_duration == "not a complete handshake"`
 - [ ] Convert the 18 string-typed numeric columns to double with `try_cast` (non-numeric text becomes null)
 - [ ] Replace ±inf and NaN with null, then fill with `-1` (a sentinel that tree models handle fine)
+- [ ] **Do not drop columns for having many missing values.** The paper (Sect. 5.6) shows the new NTLFlowLyzer features (skewness, CoV, delta) dominate the most informative features; Phase 4 decides which columns stay
 - [ ] Encode `protocol` with `StringIndexer`
-- [ ] Map labels: merge web attacks into `Web_Attack`, drop `Infiltration`
+- [ ] Exclude the 4 small classes (`Brute_Force_Web`, `Brute_Force_XSS`, `SQL_Injection`, `Infiltration`) → 10 classes
 - [ ] Create `is_attack` (binary) and `label_idx` (multi-class, via `StringIndexer`)
 - [ ] Remove exact duplicates on feature columns; record rows before and after
 - [ ] Write the cleaned data to parquet; save a row-count summary to `reports/cleaning_summary.csv`
@@ -244,11 +245,9 @@ df = spark.read.parquet(*sorted(files.values()))   # 48,182,782 rows
 ```python
 from pyspark.sql import functions as F
 IDS = ["flow_id", "timestamp", "src_ip", "dst_ip", "src_port", "dst_port"]
-WEB = ["Brute_Force_Web", "Brute_Force_XSS", "SQL_Injection"]
+EXCLUDED = ["Brute_Force_Web", "Brute_Force_XSS", "SQL_Injection", "Infiltration"]  # Shafi et al. 2025, Sect. 3.1
 df = (df.drop(*IDS)
-        .filter(F.col("label") != "Infiltration")
-        .withColumn("label", F.when(F.col("label").isin(WEB), "Web_Attack")
-                              .otherwise(F.col("label")))
+        .filter(~F.col("label").isin(EXCLUDED))
         .withColumn("is_attack", (F.col("label") != "Benign").cast("int"))
         .withColumn("incomplete_handshake",
                     (F.col("handshake_duration") == "not a complete handshake").cast("int")))
@@ -275,6 +274,7 @@ df = (df.drop(*IDS)
 **Goal:** training data that fits in Colab memory and does not let Benign dominate, plus honest test sets.
 **Owner:** Iman | **Weeks:** W3, splits on Drive by **Dec 12**
 
+- [ ] Note for the report: the paper used 6M Benign + all attack flows with a 70/30 split; we use less Benign because of Colab memory, and 70/15/15 because we need a validation set for tuning
 - [ ] Hold out a natural-distribution test set first (2–5M rows, ~89/11 mix) and never touch it before Phase 7
 - [ ] Build the working set with `sampleBy("label", fractions, seed=42)`:
   - keep all rows of the small classes
@@ -338,15 +338,16 @@ model.write().overwrite().save(f"{BASE}/models/xgb_multiclass")
 - [ ] Experiment A (if time allows): with vs. without `dst_port`
 - [ ] Scalability notes: runtime of each pipeline stage; how it would change on a cluster (only `master` and resource configs change)
 - [ ] Error analysis: which classes get confused, and why
+- [ ] Compare our per-class F1 with the paper's Table 6 (Benign 0.94, Bot 0.99, HULK 0.84, GoldenEye 0.93, LOIC-HTTP 0.90, SlowHTTP 0.92, Slowloris 0.97, HOIC 0.93, FTP 0.99, SSH 0.98)
 
 ```python
 from pyspark.ml.evaluation import MulticlassClassificationEvaluator as MCE
 ev = MCE(labelCol="label_idx", predictionCol="prediction")
 f1_per_class = [ev.setMetricName("fMeasureByLabel").setMetricLabel(float(i))
-                  .evaluate(pred) for i in range(11)]
+                  .evaluate(pred) for i in range(10)]
 macro_f1 = sum(f1_per_class) / len(f1_per_class)
 recall_per_class = [ev.setMetricName("recallByLabel").setMetricLabel(float(i))
-                      .evaluate(pred) for i in range(11)]
+                      .evaluate(pred) for i in range(10)]
 benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
                .setMetricLabel(0.0).evaluate(pred)
 ```
@@ -361,7 +362,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 
 - [ ] Export the Decision Tree rules (`toDebugString`) and turn the top branches into readable If-Then rules
 - [ ] Feature importance plots for RF and XGBoost; compare them with the Phase 4 ranking
-- [ ] Link the important features to attack behavior (e.g. SYN/IAT features for DoS, payload features for Web_Attack)
+- [ ] Link the important features to attack behavior (e.g. SYN/IAT features for DoS, payload features for Brute Force)
 - [ ] Summarize interpretability vs. performance trade-offs across the three models
 
 **Deliverables:** `07_interpretation.ipynb`, `reports/dt_rules.txt`, `figures/importance_rf.png`, `figures/importance_xgb.png`.
@@ -441,7 +442,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 | Colab session limits and disconnects | Lost work mid-run | Save results to Drive after each step; split work into short notebooks; keep processed splits on Drive |
 | Data size (16.8 GB parquet) | Slow scans | Compute many aggregates in one pass; rely on column pruning; use a 1% dev sample while writing code |
 | Corrupted or incomplete data files | Read errors or silently missing rows (e.g. truncated `chunk_05`) | Check all 12 row counts (parquet footer) and total 48,182,782 before any analysis |
-| Severe class imbalance | Model ignores rare attacks | Merge/drop micro-classes, undersample Benign, use class weights, select models by macro-F1 |
+| Severe class imbalance | Model ignores rare attacks | Exclude the 4 micro-classes (as the paper does), undersample Benign, use class weights, select models by macro-F1 |
 | Data leakage (IPs, ports, IDs, timestamps) | Inflated, fake results | Drop ID columns; deduplicate before splitting; `dst_port` ablation if time allows |
 | Label noise in simulated data | Wrong labels limit max performance | Inspect confused classes in error analysis; report it as a limitation |
 | Spark/Java version mismatch | Hard-to-debug failures | Pin `pyspark==4.0.*` on Colab's Java 21 |
