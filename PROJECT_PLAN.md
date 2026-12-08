@@ -234,12 +234,12 @@ df = spark.read.parquet(*sorted(files.values()))   # 48,182,782 rows
 - [ ] Decide on `dst_port`: drop it by default; run the with/without experiment in Phase 7 if time allows
 - [ ] Add a flag `incomplete_handshake` = 1 where `handshake_duration == "not a complete handshake"`
 - [ ] Convert the 18 string-typed numeric columns to double with `try_cast` (non-numeric text becomes null)
-- [ ] Replace ±inf and NaN with null, then fill with `-1` (a sentinel that tree models handle fine)
+- [ ] Replace ±inf, NaN and null with one sentinel (`-1e9`) that is lower than every real value; `-1` is not safe because skewness and `delta_start` can be negative
 - [ ] **Do not drop columns for having many missing values.** The paper (Sect. 5.6) shows the new NTLFlowLyzer features (skewness, CoV, delta) dominate the most informative features; Phase 4 decides which columns stay
-- [ ] Encode `protocol` with `StringIndexer`
+- [ ] Check `protocol`: drop it if every flow is TCP (NTLFlowLyzer is TCP-only); otherwise encode with `StringIndexer`
 - [ ] Exclude the 4 small classes (`Brute_Force_Web`, `Brute_Force_XSS`, `SQL_Injection`, `Infiltration`) → 10 classes
 - [ ] Create `is_attack` (binary) and `label_idx` (multi-class, via `StringIndexer`)
-- [ ] Remove exact duplicates on feature columns; record rows before and after
+- [ ] Remove exact duplicates; record rows before and after; count rows with identical features but different labels (label noise)
 - [ ] Write the cleaned data to parquet; save a row-count summary to `reports/cleaning_summary.csv`
 
 ```python
