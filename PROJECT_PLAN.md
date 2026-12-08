@@ -159,9 +159,9 @@ models/*
 **Owner:** Iman | **Weeks:** W1 (done)
 
 - [x] Create private GitHub repo `ml-nids`, add folders and `.gitignore`
-- [ ] Add Taha as a collaborator and confirm his access
+- [x] Add Taha as a collaborator and confirm his access
 - [x] Create the Drive folder `ML-NIDS/` with `dataset/`, `processed/`, `models/`, `reports/`; share it with Taha as Editor
-- [ ] Taha: add a shortcut to the shared folder in his own My Drive; set `BASE = "/content/drive/MyDrive/ML-NIDS"`
+- [x] Taha: add a shortcut to the shared folder in his own My Drive; set `BASE = "/content/drive/MyDrive/ML-NIDS"`
 - [x] Verify the runtime (`nproc`, `free -h`, `df -h`, `java -version`)
 - [x] Install `pyspark==4.0.*`, `xgboost`, `huggingface_hub`
 - [ ] Move setup code into `src/spark_session.py` and `src/data_io.py`
@@ -216,7 +216,7 @@ df = spark.read.parquet("/content/data/*.parquet")
 - [x] Single-pass quality scan: non-numeric strings, NaN, ±inf and nulls per column → `quality_report.csv`
 - [x] Incomplete-handshake share per label → `handshake_by_label.csv`
 - [x] Medians of key features per label and box plots from a stratified sample (~2,000 per class)
-- [ ] Review all charts and tables; write 5–8 findings in the notebook
+- [x] Review all charts and tables; write 5–8 findings in the notebook
 - [ ] Count exact duplicate rows (excluding ID columns), overall and per label
 - [ ] Correlation heatmap of numeric features on a 500k-row stratified sample
 - [ ] Note which columns are constant or near-constant
