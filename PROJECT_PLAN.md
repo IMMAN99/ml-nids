@@ -263,7 +263,7 @@ df = (df.drop(*IDS)
 **Order agreed on Dec 10:** Round 1 of the models uses Taha's 42 domain features. Phase 4b then selects features from the data, Round 2 uses that set, and Phase 7 compares the sets.
 
 **Phase 4a: domain selection (done)**
-- [x] 42 features chosen from attack behavior, grouped in 14 feature families, with a per-class description → `docs/Phase_4a_Feature_Selection_domain.docx`
+- [x] 42 features chosen from attack behavior, grouped in 14 feature families, with a per-class description → `docs/PHASE_4A_FEATURE_SELECTION.md` (Word copy: `docs/Phase_4a_Feature_Selection_domain.docx`)
 - [x] Reviewed Dec 10: 25 names corrected to the real columns, class descriptions corrected to match the EDA, invented examples replaced by measured medians, unverified paper claims marked (section 5 of the document)
 - [x] Frozen list → `reports/features_domain42.csv` (`fwd_init_win_bytes` flagged as a lab artifact)
 
@@ -277,7 +277,7 @@ df = (df.drop(*IDS)
 - [ ] Charts: `feature_importance.png` (top 20, domain features highlighted) and `feature_attack_heatmap.png`
 - [ ] Update sections 2 and 4 of the Phase 4a document with the measured top features per class
 
-**Deliverables:** `docs/Phase_4a_Feature_Selection_domain.docx`, `reports/features_domain42.csv`, `notebooks/03_features.ipynb`, `reports/feature_report.csv`, the two figures.
+**Deliverables:** `docs/PHASE_4A_FEATURE_SELECTION.md` (readable on GitHub), `docs/Phase_4a_Feature_Selection_domain.docx`, `reports/features_domain42.csv`, `notebooks/03_features.ipynb`, `reports/feature_report.csv`, the two figures.
 
 ### Phase 5: Handling Imbalance and Splitting
 **Goal:** training data that fits in Colab memory and does not let Benign dominate, plus honest test sets.
