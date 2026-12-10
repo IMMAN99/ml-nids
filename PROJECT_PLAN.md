@@ -105,8 +105,7 @@ ml-nids/
 │   ├── 00_setup.ipynb          # Phases 0–1
 │   ├── 01_eda.ipynb            # Phase 2
 │   ├── 02_clean.ipynb          # Phase 3
-│   ├── 03_sampling.ipynb       # Phase 5
-│   ├── 04_features.ipynb       # Phase 4
+│   ├── 03_features.ipynb       # Phase 4b (Phase 5 splits are in 02_clean)
 │   ├── 05_models.ipynb         # Phase 6
 │   ├── 06_evaluation.ipynb     # Phase 7
 │   └── 07_interpretation.ipynb # Phase 8
@@ -148,7 +147,7 @@ models/*
 > **Scope for the Dec 29 deadline**
 > - Tuning: `TrainValidationSplit` only, ≤ 6 parameter combinations per model. No `CrossValidator`.
 > - MLlib `GBTClassifier` baseline: dropped.
-> - Experiment B (all vs. selected features): keep. Experiment A (`dst_port`): only if time allows.
+> - Experiment B (domain 42 vs. data-driven vs. all features): keep. Experiment A (`dst_port`): only if time allows.
 > - Feature selection runs on the train split (~2.5M rows), not the full data.
 > - Each owner writes their report section the same week they finish the phase.
 > - Code freeze Dec 24: after that, only fixes, no new experiments.
@@ -258,19 +257,27 @@ df = (df.drop(*IDS)
 **Deliverables:** `02_clean.ipynb`, `src/cleaning.py`, `reports/cleaning_summary.csv`.
 
 ### Phase 4: Feature Selection
-**Goal:** cut 323 columns down to ~30–50 informative features and mark which features detect which attacks.
-**Owner:** Taha | **Weeks:** W3, feature list frozen by **Dec 14**
+**Goal:** choose the features the models use, first from domain knowledge (4a), then from the data (4b), and mark which features detect which attacks.
+**Owner:** Taha | **Weeks:** 4a done Dec 10; 4b after Round 1 of Phase 6, by **Dec 16**
 
-- [ ] Build the code on a 1% dev sample (`df.sample(0.01, seed=42)`) while the train split is being prepared; re-run on the train split on Dec 12
-- [ ] Variance filter: drop columns with `stddev == 0`, and near-constant columns where >99.9% of values are identical
-- [ ] Correlation filter: on a 500k stratified sample, compute `pyspark.ml.stat.Correlation`; for each pair with |r| > 0.95, drop one
-- [ ] Rank the remaining features with Random Forest `featureImportances` on the balanced train split
-- [ ] Cross-check the ranking with `UnivariateFeatureSelector` (continuous features vs. categorical label, ANOVA F-test)
-- [ ] Per-attack relevance: train one-vs-Benign RFs and record the top 10 features for each attack class
-- [ ] Final marked list → `reports/feature_report.csv` with columns `column | status | reason | importance_rank | top_attacks`
-- [ ] Charts: top-20 feature importances; heatmap of features × attack classes
+**Order agreed on Dec 10:** Round 1 of the models uses Taha's 42 domain features. Phase 4b then selects features from the data, Round 2 uses that set, and Phase 7 compares the sets.
 
-**Deliverables:** `04_features.ipynb`, `src/features.py`, `reports/feature_report.csv`, `figures/feature_importance.png`, `figures/feature_attack_heatmap.png`.
+**Phase 4a: domain selection (done)**
+- [x] 42 features chosen from attack behavior, grouped in 14 feature families, with a per-class description → `docs/Phase_4a_Feature_Selection_domain.docx`
+- [x] Reviewed Dec 10: 25 names corrected to the real columns, class descriptions corrected to match the EDA, invented examples replaced by measured medians, unverified paper claims marked (section 5 of the document)
+- [x] Frozen list → `reports/features_domain42.csv` (`fwd_init_win_bytes` flagged as a lab artifact)
+
+**Phase 4b: data-driven selection (`notebooks/03_features.ipynb`, CPU High-RAM)**
+- [ ] Variance filter: drop constant columns (`stddev == 0`)
+- [ ] Correlation filter on a stratified sample (~20k rows per class, sentinel `-1e9` treated as missing): for each pair with |r| > 0.95, drop one (a domain feature is kept over a non-domain one)
+- [ ] Rank the remaining features with Random Forest `featureImportances` (10 classes), cross-checked with an ANOVA F-test
+- [ ] Per-attack relevance: one-vs-Benign RFs, top 10 features per attack
+- [ ] Compare with the domain 42: chosen by both = keep; data only = add; domain only with no importance = drop or keep with a reason
+- [ ] `reports/feature_report.csv` with columns `column | status | reason | in_domain_42 | importance_rank | anova_rank | top_attacks`
+- [ ] Charts: `feature_importance.png` (top 20, domain features highlighted) and `feature_attack_heatmap.png`
+- [ ] Update sections 2 and 4 of the Phase 4a document with the measured top features per class
+
+**Deliverables:** `docs/Phase_4a_Feature_Selection_domain.docx`, `reports/features_domain42.csv`, `notebooks/03_features.ipynb`, `reports/feature_report.csv`, the two figures.
 
 ### Phase 5: Handling Imbalance and Splitting
 **Goal:** training data that fits in Colab memory and does not let Benign dominate, plus honest test sets.
@@ -307,7 +314,9 @@ train = train.withColumn("weight", mapping[F.col("label")])
 **Goal:** train and tune DT → RF → XGBoost for both tasks.
 **Owner:** Both (Iman: binary, Taha: multi-class) | **Weeks:** W4, all models saved by **Dec 20**
 
-- [ ] Assemble the selected features with `VectorAssembler` inside a `Pipeline`
+- [ ] **Round 1 (by Dec 15):** train DT, RF and XGBoost on the domain 42 (`reports/features_domain42.csv`), binary and multi-class
+- [ ] **Round 2 (by Dec 20):** retrain on the Phase 4b data-driven set (`status = kept` in `reports/feature_report.csv`)
+- [ ] Assemble the features of each round with `VectorAssembler` inside a `Pipeline`
 - [ ] **Decision Tree** (`DecisionTreeClassifier`, `weightCol`): baseline; tune `maxDepth` and `minInstancesPerNode`
 - [ ] **Random Forest** (`RandomForestClassifier`, `weightCol`): tune `numTrees`, `maxDepth` and `featureSubsetStrategy`
 - [ ] **XGBoost** (`SparkXGBClassifier`):
@@ -338,7 +347,7 @@ model.write().overwrite().save(f"{BASE}/models/xgb_multiclass")
 - [ ] Report per class: Precision, Recall, F1; overall: macro-F1, weighted-F1, FPR (Benign); binary only: ROC-AUC, PR-AUC
 - [ ] Confusion-matrix heatmaps (normalized by row) for the best binary and the best multi-class model
 - [ ] Build the comparison table: model × task × macro-F1 × min class Recall × FPR × train time
-- [ ] Experiment B: all cleaned features vs. the selected feature set (metrics and runtime)
+- [ ] Experiment B: compare three feature sets on the same models (metrics and runtime): domain 42 (Round 1), data-driven (Round 2), all ~316 cleaned features
 - [ ] Experiment A (if time allows): with vs. without `dst_port`
 - [ ] Scalability notes: runtime of each pipeline stage; how it would change on a cluster (only `master` and resource configs change)
 - [ ] Error analysis: which classes get confused, and why
@@ -408,13 +417,13 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 | W1 | Nov 22–28 | Phases 0, 1, 2 (first pass) | Repo/Drive access | Data loaded, EDA outputs saved ✅ |
 | W2 | Nov 29–Dec 5 | EDA re-run on complete data, findings written | — | EDA done ✅ (cleaning slipped) |
 | W3 | Dec 6–12 | Dec 8: switch to Hugging Face, free Drive. Phase 3 cleaning + Phase 5 splits **done Dec 9** ✅; write report: Data + Cleaning | Phase 4 code on 1% dev sample, then on `train` | **Dec 10: cleaned dataset; Dec 12: splits** (both done Dec 9) |
-| W4 | Dec 13–20 | Phase 6 binary: DT, RF, XGBoost (L4) | Phase 4 feature report on the train split (by **Dec 14**), then Phase 6 multi-class (L4) | **Dec 14: feature list frozen; Dec 20: all models saved** |
+| W4 | Dec 13–20 | Round 1 binary on domain 42 (by Dec 15), then Round 2 binary on data-driven set | Round 1 multi-class on domain 42 (by Dec 15); Phase 4b `03_features.ipynb` (by **Dec 16**); Round 2 multi-class | **Dec 10: domain 42 frozen ✅; Dec 15: Round 1; Dec 16: data-driven set; Dec 20: all models saved** |
 | W5 | Dec 21–24 | Phase 7 evaluation, comparison table, Experiment B | Phase 8 rules + importance plots; write report: Features, Interpretation | **Dec 24: code freeze** |
 | — | Dec 25–26 | Report: Results + Conclusion | Slides 1–15 from `figures/` | Full drafts |
 | — | Dec 27–28 | Review Taha's sections, repo cleanup, tag `v1.0` | Review Iman's sections | Rehearse twice |
 | — | **Dec 29** | — | — | **Submit + present** |
 
-**Critical path:** cleaning (Dec 10) → splits (Dec 12) → feature list (Dec 14) → models (Dec 20) → evaluation (Dec 24). A delay in any of these moves every later date.
+**Critical path:** cleaning (Dec 10) → splits (Dec 12) → Round 1 models on domain 42 (Dec 15) → data-driven feature set (Dec 16) → Round 2 models (Dec 20) → evaluation (Dec 24). A delay in any of these moves every later date.
 
 ---
 
