@@ -191,8 +191,8 @@ spark = (SparkSession.builder
 - [x] Verify each copy: size must match the Drive file and the file must end with the `PAR1` footer; re-copy on mismatch
 - [x] Read with Spark; confirm 48,182,782 rows and 323 columns
 - [x] Save `label_counts.csv` to `reports/`
-- [ ] Switch the data source to Hugging Face (`hf download init5iv3/BCCC-CSE-CIC-IDS2018 --repo-type dataset --local-dir /content/data --include "*.parquet"`) and verify the 12 row counts
-- [ ] After verification: delete `dataset/` from Drive and empty the trash (Drive was full; result files stopped syncing)
+- [x] Switch the data source to Hugging Face (`hf download init5iv3/BCCC-CSE-CIC-IDS2018 --repo-type dataset --local-dir /content/data --include "*.parquet"`) and verify the 12 row counts
+- [x] After verification: delete `dataset/` from Drive and empty the trash (Drive was full; result files stopped syncing)
 
 ```python
 import glob, os
