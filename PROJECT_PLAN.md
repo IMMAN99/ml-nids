@@ -315,7 +315,10 @@ train = train.withColumn("weight", mapping[F.col("label")])
 **Goal:** train and tune DT → RF → XGBoost for both tasks.
 **Owner:** Both (Iman: binary, Taha: multi-class) | **Weeks:** W4, all models saved by **Dec 20**
 
-- [ ] **Round 1 (by Dec 15):** train DT, RF and XGBoost on the domain 42 (`reports/features_domain42.csv`), binary and multi-class
+- [x] **Round 1 (by Dec 15):** train DT, RF and XGBoost on the domain 42 (`reports/features_domain42.csv`), binary and multi-class. Done Dec 12:
+  - with `fwd_init_win_bytes`: best binary XGB macro-F1 0.9575 (Benign FPR 8.7%); best multi XGB 0.8452 (FPR ~9.5%) → `reports/val_results_domain42_{binary,multi}.csv`
+  - without it (RF only, 41 features): binary 0.9560, multi 0.8240 (GoldenEye F1 1.0 → 0.873) → `reports/val_results_domain42_nowin_{binary,multi}.csv`
+  - all models hit the same ceiling (HOIC and SSH recall ~0.50); check for identical feature rows with different labels before Round 2
 - [ ] **Round 2 (by Dec 20):** retrain on the Phase 4b data-driven set (`status = kept` in `reports/feature_report.csv`)
 - [ ] Assemble the features of each round with `VectorAssembler` inside a `Pipeline`
 - [ ] **Decision Tree** (`DecisionTreeClassifier`, `weightCol`): baseline; tune `maxDepth` and `minInstancesPerNode`
