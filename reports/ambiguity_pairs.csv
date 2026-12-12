@@ -1,0 +1,21 @@
+label,shares_values_with,count,feature_set
+Benign,Benign + Brute_Force_SSH,4,domain42
+Brute_Force_SSH,Benign + Brute_Force_SSH,4,domain42
+Benign,Benign + DoS_HULK + DoS_Slowloris,7720,domain42
+DoS_HULK,Benign + DoS_HULK + DoS_Slowloris,424,domain42
+DoS_Slowloris,Benign + DoS_HULK + DoS_Slowloris,182,domain42
+Brute_Force_SSH,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,62478,domain42
+DoS_HULK,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,360,domain42
+Bot,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,95289,domain42
+DDoS_HOIC,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,104959,domain42
+Benign,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,91236,domain42
+Benign,Benign + Brute_Force_SSH,4,domain41_nowin
+Brute_Force_SSH,Benign + Brute_Force_SSH,4,domain41_nowin
+Brute_Force_SSH,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,62478,domain41_nowin
+DoS_HULK,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,360,domain41_nowin
+Bot,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,95289,domain41_nowin
+DDoS_HOIC,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,104959,domain41_nowin
+Benign,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,91236,domain41_nowin
+Benign,Benign + DoS_HULK + DoS_Slowloris,7720,domain41_nowin
+DoS_HULK,Benign + DoS_HULK + DoS_Slowloris,424,domain41_nowin
+DoS_Slowloris,Benign + DoS_HULK + DoS_Slowloris,182,domain41_nowin
