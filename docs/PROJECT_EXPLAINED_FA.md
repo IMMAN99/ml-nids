@@ -536,7 +536,7 @@ else:
 if DROP_WIN and "fwd_init_win_bytes" in FEATS:
     FEATS.remove("fwd_init_win_bytes")
 assert not [c for c in FEATS if c not in train.columns]
-RUN = f"{FEATURE_SET}{'_nowin' if DROP_WIN else ''}"
+RUN = f"{FEATURE_SET}{'_nowin' if DROP_WIN else ''}{'_sqrtw' if SQRT_WEIGHTS else ''}"   # each setting combination gets its own files
 OUT = f"{BASE}/models/{RUN}/{TASK}"
 
 # 7b: target y and class weights (from train only)
@@ -706,6 +706,7 @@ pd.concat(pairs).to_csv(f"{BASE}/reports/ambiguity_pairs.csv", index=False)
    - اگر با `SQRT_WEIGHTS=True` اجرا شود، مدل روی همان مسیر `OUT` مدل قبلی ذخیره می‌شود.
    - در CSV، `drop_duplicates(["model", "params"], keep="last")` ردیف وزن عادی را با ردیف وزن جذری جایگزین می‌کند، چون params یکی است.
    - نتیجه: نتایج قبلی بی‌صدا پاک می‌شوند. هنوز اجرا نشده، پس داده‌ای از دست نرفته است.
+   - **اصلاح شد (۱۲ دسامبر):** `_sqrtw` به نام اجرا اضافه شد، پس اجرای وزن جذری فایل و پوشه جدا دارد (مثلاً `val_results_domain42_nowin_sqrtw_multi.csv`). نام اجراهای قبلی تغییری نکرده است.
 3. **نشت احتمالی، باید بررسی شود:**
    - روی همه ۳۱۶ ویژگی هیچ ردیف مبهمی نیست، ولی روی ۴۲ ویژگی نیمی از HOIC، SSH و Bot مبهم‌اند.
    - اگر ستونی که این ردیف‌ها را جدا می‌کند به زمان ضبط یا شناسه وابسته باشد (نه به رفتار حمله)، نتایج Round 2 و «همه ویژگی‌ها» بیش از حد خوب خواهند بود.
