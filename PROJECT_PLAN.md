@@ -324,7 +324,10 @@ train = train.withColumn("weight", mapping[F.col("label")])
   - without it (RF only, 41 features): binary 0.9560, multi 0.8240 (GoldenEye F1 1.0 → 0.873) → `reports/val_results_domain42_nowin_{binary,multi}.csv`
   - all models hit the same ceiling (HOIC and SSH recall ~0.50). Cause found Dec 12 (`notebooks/04b_ambiguity_check.ipynb`, `reports/ambiguity_by_class.csv`): on the domain 42, about half of DDoS_HOIC (0.499), Brute_Force_SSH (0.499) and Bot (0.501) train rows, plus 9.4% of Benign, have exactly the same feature values as rows of other classes (one shared group across Benign, Bot, SSH, HOIC and HULK). Removing `fwd_init_win_bytes` changes nothing. On all 316 cleaned features no row is ambiguous.
   - consequence for Phase 4b / Round 2: the data-driven set must keep the features that separate these rows, otherwise Round 2 hits the same ceiling; check that they are not leaky (time or ID-like)
-- [ ] **Round 2 (by Dec 20):** retrain on the Phase 4b data-driven set (`status = kept` in `reports/feature_report.csv`)
+- [x] **Round 2 (by Dec 20):** retrain on the Phase 4b data-driven set (`status = kept` in `reports/feature_report.csv`). Done Dec 16 (val, `reports/val_results_data*.csv`):
+  - 58 features: binary XGB macro-F1 0.9997 (Benign FPR 0.04%), DT 0.9995, RF 0.9987; multi-class XGB 0.9988 (FPR 0.05%, every class F1 >= 0.989), DT 0.9862, RF 0.9696
+  - without both window columns (56 features, RF): binary 0.9918 (FPR 1.6%, up from 0.17%), multi-class 0.9692 (same as with them, 0.9696); DoS_Slowloris F1 drops to 0.77, DDoS_HOIC 0.96, Bot 0.975
+  - the Round 1 ceiling is gone; the window columns help mainly for Benign vs attack. Still to check on test sets (Phase 7), and why the header-byte features separate the classes (TCP options can also be OS-specific)
 - [ ] Assemble the features of each round with `VectorAssembler` inside a `Pipeline`
 - [ ] **Decision Tree** (`DecisionTreeClassifier`, `weightCol`): baseline; tune `maxDepth` and `minInstancesPerNode`
 - [ ] **Random Forest** (`RandomForestClassifier`, `weightCol`): tune `numTrees`, `maxDepth` and `featureSubsetStrategy`
