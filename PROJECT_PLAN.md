@@ -382,6 +382,13 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 
 **Deliverables:** `06_evaluation.ipynb`, `src/evaluate.py`, `reports/model_comparison.csv`, confusion-matrix figures.
 
+
+**Run Dec 16 (`notebooks/05_evaluate.ipynb`, outputs in `reports/test_results.csv`, `confusion_matrices.csv`, `paper_comparison.csv`, `figures/cm_*.png`):**
+- Test scores match val for every model (no overfitting to val).
+- Binary, data-driven XGB: macro-F1 0.9997 (test_balanced) / 0.9991 (test_natural), PR-AUC 1.000; on test_natural 795 of 1,958,923 Benign flows flagged (FPR 0.04%) and 15 of 254,435 attacks missed. Domain 42 XGB: 0.9577 / 0.8514, FPR 8.7%, PR-AUC 0.945.
+- Multi-class, data-driven XGB: 0.9989 (test_balanced) / 0.9756 (test_natural). The drop on test_natural is DoS_Slowloris precision 0.63 (393 Slowloris flows vs ~2M Benign: a few hundred Benign flows labelled Slowloris); all other classes F1 >= 0.988. Domain 42 XGB: 0.8437 / 0.7442, with half of HOIC and SSH predicted as Bot.
+- Without window columns (RF): binary 0.9918 / 0.9666 (FPR 1.6%), multi 0.9683 / 0.8602.
+- Paper Table 6: data-driven XGB per-class F1 is at or above the paper for all 10 classes on test_balanced; domain 42 is below for Bot, Slowloris, HOIC and SSH.
 ### Phase 8: Interpretation
 **Goal:** explain why the models make their decisions.
 **Owner:** Taha | **Weeks:** W5 (alongside Phase 7), done by **Dec 24**
