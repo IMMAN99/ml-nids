@@ -523,7 +523,7 @@ plt.tight_layout(); plt.savefig(f"{BASE}/reports/feature_attack_heatmap.png", dp
 # === Step 7: Modeling, DT -> RF -> XGBoost (one notebook replaces the four 04_models_* copies) ===
 TASK = "multi"            # "binary" (Benign vs attack) or "multi" (10 classes)
 FEATURE_SET = "domain42"  # "domain42" (Round 1) or "data" (Round 2, from feature_report.csv)
-DROP_WIN = True           # True = without fwd_init_win_bytes (possible lab artifact)
+DROP_WIN = True           # True = without fwd_/bwd_init_win_bytes (possible lab artifacts)
 MODELS = ["rf"]           # CPU runtime: ["dt", "rf"]; L4 GPU: ["xgb"]
 SQRT_WEIGHTS = False      # True = square root of the class weights (softer)
 
@@ -537,8 +537,8 @@ if FEATURE_SET == "domain42":
 else:
     feature_report = pd.read_csv(f"{BASE}/reports/feature_report.csv")
     FEATS = feature_report.loc[feature_report["status"] == "kept", "column"].tolist()
-if DROP_WIN and "fwd_init_win_bytes" in FEATS:
-    FEATS.remove("fwd_init_win_bytes")
+if DROP_WIN:   # both TCP initial-window columns are lab-specific values (Phase 4a/4b)
+    FEATS = [c for c in FEATS if c not in ("fwd_init_win_bytes", "bwd_init_win_bytes")]
 assert not [c for c in FEATS if c not in train.columns]
 RUN = f"{FEATURE_SET}{'_nowin' if DROP_WIN else ''}{'_sqrtw' if SQRT_WEIGHTS else ''}"   # each setting combination gets its own files
 OUT = f"{BASE}/models/{RUN}/{TASK}"
