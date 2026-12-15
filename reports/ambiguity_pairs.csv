@@ -19,3 +19,7 @@ Benign,Benign + Bot + Brute_Force_SSH + DDoS_HOIC + DoS_HULK,91236,domain41_nowi
 Benign,Benign + DoS_HULK + DoS_Slowloris,7720,domain41_nowin
 DoS_HULK,Benign + DoS_HULK + DoS_Slowloris,424,domain41_nowin
 DoS_Slowloris,Benign + DoS_HULK + DoS_Slowloris,182,domain41_nowin
+Bot,Benign + Bot,6,data_kept_nowin
+Benign,Benign + Bot,6,data_kept_nowin
+Benign,Benign + DDoS_HOIC,3,data_kept_nowin
+DDoS_HOIC,Benign + DDoS_HOIC,3,data_kept_nowin
