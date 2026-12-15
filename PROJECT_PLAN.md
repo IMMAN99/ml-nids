@@ -108,6 +108,7 @@ ml-nids/
 │   ├── 03_features.ipynb       # Phase 4b (Phase 5 splits are in 02_clean)
 │   ├── 04_models.ipynb         # Phase 6, Rounds 1-2, both tasks
 │   ├── 04b_ambiguity_check.ipynb # Round 1 ceiling check
+│   ├── 05_evaluate.ipynb       # Phase 7: test sets, confusion matrices, paper comparison
 │   ├── archive/                # earlier versions with their run outputs
 │   ├── 05_models.ipynb         # Phase 6
 │   ├── 06_evaluation.ipynb     # Phase 7
