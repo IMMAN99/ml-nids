@@ -380,8 +380,11 @@ summary = (counts_before.join(counts_after, "label")
 summary.toPandas().to_csv(f"{BASE}/reports/cleaning_summary.csv", index=False)
 assert len(clean.columns) == 318 and [c for c, t in clean.dtypes if t == "string"] == ["label"]
 
-!mkdir -p "{BASE}/processed"
-!cp -r /content/clean "{BASE}/processed/"   # checkpoint: later sessions copy this back instead of re-cleaning
+# checkpoint: later sessions copy this back instead of re-cleaning.
+# Delete the old copy first: Spark part-file names change on every run, so copying into an
+# existing folder would keep the old files next to the new ones and double every row.
+shutil.rmtree(f"{BASE}/processed/clean", ignore_errors=True)
+shutil.copytree("/content/clean", f"{BASE}/processed/clean")
 ```
 
 **توضیح:** همان توابع بخش ۳ روی کل داده اجرا می‌شوند. sentinel یک بار دیگر روی داده کامل چک می‌شود، چون نمونه ۱٪ ممکن است کوچک‌ترین مقدار واقعی را نداشته باشد. خروجی اول روی دیسک محلی نوشته می‌شود (سریع) و بعد به Drive کپی می‌شود، تا session بعدی مجبور نباشد ۲۰ تا ۴۰ دقیقه دوباره پاک‌سازی کند. `assert` آخر چک می‌کند که ۳۱۸ ستون مانده و تنها ستون متنی `label` است.
@@ -404,7 +407,8 @@ working = (with_rand.filter("r1 >= 0.05")
                     .drop("r2"))
 
 test_natural.unionByName(working).drop("r1").write.mode("overwrite").partitionBy("split").parquet("/content/splits")
-!cp -r /content/splits "{BASE}/processed/"
+shutil.rmtree(f"{BASE}/processed/splits", ignore_errors=True)   # same reason as the clean checkpoint
+shutil.copytree("/content/splits", f"{BASE}/processed/splits")
 
 splits = spark.read.parquet("/content/splits")
 (splits.groupBy("label").pivot("split", ["train", "val", "test_balanced", "test_natural"]).count()
@@ -679,6 +683,7 @@ pd.concat(pairs).to_csv(f"{BASE}/reports/ambiguity_pairs.csv", index=False)
 
 | تغییر | دلیل |
 |---|---|
+| در `02_clean`، `!cp -r` به Drive با `shutil.rmtree` + `shutil.copytree` جایگزین شد | باگ: نام part-fileهای Spark در هر اجرا عوض می‌شود؛ کپی روی پوشه موجود فایل‌های قدیمی را نگه می‌داشت و در اجرای دوباره همه ردیف‌ها دو بار خوانده می‌شدند |
 | نوت‌بوک‌های `notebooks/` با همین کد جایگزین شدند (۱۲ دسامبر). نسخه‌های قبلی با خروجی اجراهایشان در `notebooks/archive/` هستند | کد تمیز برای ادامه کار؛ خروجی‌های قبلی به‌عنوان مدرک نتایج حفظ می‌شوند |
 | ۴ نوت‌بوک `04_models_binary`، `_multi`، `_binary_nowin`، `_multi_nowin` در یک بخش با ۵ تنظیم ادغام شدند | کد آن‌ها جز سلول تنظیمات یکی بود؛ چهار کپی یعنی هر اصلاح باید چهار بار انجام شود |
 | تابع `start_spark()` و `load_split()` اضافه شد | راه‌اندازی Spark و کپی split در ۵ نوت‌بوک تکرار شده بود |
