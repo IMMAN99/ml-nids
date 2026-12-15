@@ -1,6 +1,6 @@
 # ML-NIDS: توضیح پروژه، کد ساده‌شده و نقشه راه
 
-> وضعیت تا **۱۲ دسامبر ۲۰۲۶**. منابع: پروپوزال، نوت‌بوک‌های `notebooks/`، فایل‌های `reports/`، `PROJECT_PLAN.md` و گفتگوهای همین پروژه.
+> وضعیت تا **۱۶ دسامبر ۲۰۲۶** (بعد از فاز ۷). منابع: پروپوزال، نوت‌بوک‌های `notebooks/`، فایل‌های `reports/` و `figures/`، `PROJECT_PLAN.md` و گفتگوهای همین پروژه.
 > هر جا معلوم نیست کاری انجام شده یا چرا، نوشته شده: [نامشخص – باید بررسی شود].
 
 ---
@@ -9,149 +9,147 @@
 
 ### پروژه چیست و چه مسئله‌ای را حل می‌کند
 
-هدف پروژه ساختن یک سیستم تشخیص نفوذ شبکه (NIDS) با یادگیری ماشین روی کلان‌داده است. ورودی، جریان‌های شبکه (network flows) دیتاست BCCC-CSE-CIC-IDS2018 است: حدود ۴۸.۲ میلیون flow با بیش از ۳۰۰ ویژگی آماری مثل طول بسته‌ها، نرخ ارسال، فاصله زمانی بسته‌ها و flagهای TCP. مدل باید ترافیک عادی (Benign) را با Recall بالا و نرخ هشدار کاذب (FPR) پایین از حمله جدا کند. دو کار انجام می‌شود:
+هدف پروژه ساختن یک سیستم تشخیص نفوذ شبکه (NIDS) با یادگیری ماشین روی کلان‌داده است. ورودی، جریان‌های شبکه (network flows) دیتاست BCCC-CSE-CIC-IDS2018 است: 48,182,782 flow با ۳۲۳ ستون و ۱۴ برچسب. هر flow خلاصه آماری یک ارتباط است: طول بسته‌ها، نرخ ارسال، فاصله زمانی بسته‌ها، flagهای TCP و غیره. مدل باید ترافیک عادی (Benign) را با Recall بالا و نرخ هشدار کاذب (FPR) پایین از حمله جدا کند. دو کار انجام می‌شود:
 
 - **binary**: عادی در برابر حمله؛
 - **multi-class**: تشخیص نوع حمله در ۱۰ کلاس.
 
-داده بزرگ است و کلاس‌ها به‌شدت نامتوازن‌اند (۸۹٪ Benign). برای همین پردازش با PySpark روی Google Colab انجام می‌شود. سه مدل درختی Decision Tree، Random Forest و XGBoost با هم مقایسه می‌شوند.
+داده بزرگ است و کلاس‌ها به‌شدت نامتوازن‌اند (حدود ۸۹٪ Benign). برای همین پردازش با PySpark (Spark 4.0) روی Google Colab انجام می‌شود. سه مدل درختی Decision Tree، Random Forest و XGBoost با هم مقایسه می‌شوند.
 
-### کارهایی که تا امروز انجام شده (قدم به قدم)
+### فازهایی که تا امروز انجام شده
 
-**قدم ۰: آماده‌سازی محیط (`00_setup.ipynb`)**
-- **کار:** نصب PySpark و XGBoost در Colab، اتصال Google Drive و اولین شمارش label‌ها.
+**فاز ۰: آماده‌سازی محیط (`00_setup.ipynb`)**
+- **کار:** نصب PySpark و XGBoost در Colab، اتصال Google Drive، اولین خواندن داده و شمارش label‌ها.
 - **دلیل:** قبل از هر کاری باید مطمئن شویم Spark روی Colab بالا می‌آید و داده کامل خوانده می‌شود.
-- **نتیجه:** `reports/label_counts.csv`.
-- **نکته:** اول Spark 3.5 نصب شد که با Java 21 در Colab ناسازگار بود، پس به `pyspark==4.0.*` رفتیم.
+- **نتیجه:** 48,182,782 ردیف و ۳۲۳ ستون؛ `reports/label_counts.csv`. اول Spark 3.5 نصب شد که با Java 21 در Colab ناسازگار بود، پس به `pyspark==4.0.*` رفتیم.
 
-**قدم ۱: دریافت و بررسی داده**
-- **کار:** داده اول از Drive کپی می‌شد. یک بار فایل `chunk_05` ناقص کپی شد و ۶.۷ میلیون ردیف بی‌صدا گم شد. بعد از آن داده مستقیم از Hugging Face دانلود می‌شود، و تعداد ردیف هر ۱۲ فایل با footer فایل parquet چک می‌شود (جمع باید 48,182,782 باشد).
-- **دلیل:** اگر داده ناقص باشد، همه نتایج بعدی غلط است و هیچ خطایی هم دیده نمی‌شود. چک footer حدود یک ثانیه طول می‌کشد.
-- **نتیجه:** سلول‌های Setup 1 و 2 در `02_clean.ipynb` با `assert` روی تعداد کل.
+**فاز ۱: دریافت و بررسی داده**
+- **کار:** داده اول از Drive کپی می‌شد. یک بار فایل `chunk_05` ناقص کپی شد و ۶.۷ میلیون ردیف بدون هیچ خطایی گم شد. از آن به بعد داده در هر session مستقیم از Hugging Face دانلود می‌شود. تعداد ردیف هر ۱۲ فایل با footer فایل parquet چک می‌شود و جمع باید 48,182,782 باشد.
+- **دلیل:** اگر داده ناقص باشد همه نتایج بعدی غلط است و هیچ خطایی هم دیده نمی‌شود. چک footer حدود یک ثانیه طول می‌کشد.
+- **نتیجه:** سلول دانلود و `assert` روی تعداد کل در همه نوت‌بوک‌هایی که داده خام لازم دارند.
 
-**قدم ۲: EDA (`01_eda.ipynb`)**
-- **کار:**
-  - نمودار توزیع کلاس‌ها؛
-  - گزارش کیفیت داده (متن غیرعددی، NaN، inf، null)؛
-  - درصد handshake ناقص در هر کلاس؛
-  - میانه ویژگی‌های کلیدی در هر کلاس؛
-  - box plot روی نمونه ۲۰۰۰تایی از هر کلاس.
-- **دلیل:** قبل از پاک‌سازی باید بدانیم چه مشکلی در داده هست و کلاس‌ها چقدر با هم فرق دارند.
+**فاز ۲: EDA (`01_eda.ipynb`)**
+- **کار:** نمودار توزیع کلاس‌ها، گزارش کیفیت داده (متن غیرعددی، NaN، inf، null)، درصد handshake ناقص در هر کلاس، میانه ویژگی‌های کلیدی، و box plot روی ۲۰۰۰ flow از هر کلاس.
+- **دلیل:** قبل از پاک‌سازی باید بدانیم داده چه مشکلی دارد و کلاس‌ها چقدر با هم فرق دارند.
 - **نتیجه:**
-  - `reports/quality_report.csv`، `handshake_by_label.csv`، `key_feature_medians.csv` و ۸ نمودار؛
-  - یافته‌ها: عدم توازن شدید، ۴ کلاس با کمتر از ۱۰۰۰ flow، و ۱۸ ستون عددی که به‌صورت متن (string) ذخیره شده‌اند.
+  - عدم توازن شدید: Benign حدود ۱۰۰۰ برابر کوچک‌ترین کلاس‌هاست، و ۴ کلاس کمتر از ۱۰۰۰ flow دارند؛
+  - ۱۸ ستون عددی به‌صورت متن ذخیره شده‌اند؛
+  - در بعضی flowها به‌جای عدد، متن «not a complete handshake» آمده (الگوی handshake ناقص)؛
+  - فایل‌ها: `reports/quality_report.csv`، `handshake_by_label.csv`، `key_feature_medians.csv` و ۸ نمودار.
 
-**قدم ۳: پاک‌سازی (`02_clean.ipynb`، مراحل ۱ تا ۶)**
+**فاز ۳: پاک‌سازی (`02_clean.ipynb`)**
 - **کار:**
-  1. همه توابع اول روی نمونه ۱٪ (حدود ۴۸۰ هزار ردیف) تست شدند. بعد همان توابع روی ۴۸ میلیون ردیف اجرا شدند.
+  1. همه توابع اول روی نمونه ۱٪ (حدود ۴۸۰ هزار ردیف) تست شدند، بعد روی ۴۸ میلیون ردیف اجرا شدند.
   2. حذف ستون‌های شناسه: `flow_id`، `timestamp`، `src_ip`، `dst_ip`، `src_port`، `dst_port`.
-  3. حذف ۴ کلاس کوچک (Brute_Force_Web، Brute_Force_XSS، SQL_Injection، Infiltration). نتیجه: ۱۰ کلاس.
-  4. ساخت ستون `incomplete_handshake` و بعد تبدیل ۱۸ ستون متنی به عدد با `try_cast`.
-  5. جایگزینی همه null/NaN/inf با یک مقدار نگهبان (sentinel) برابر `-1e9`.
-  6. حذف ستون `protocol` (۱۰۰٪ TCP) و حذف ردیف‌های تکراری کامل.
+  3. حذف کامل ۴ کلاس کوچک (Brute_Force_Web، Brute_Force_XSS، SQL_Injection، Infiltration؛ جمعاً ۸۷۹ ردیف). ۱۰ کلاس می‌ماند.
+  4. ساخت ستون `incomplete_handshake`، بعد تبدیل ۱۸ ستون متنی به عدد با `try_cast`.
+  5. جایگزینی همه null/NaN/inf با مقدار نگهبان (sentinel) برابر `-1e9`.
+  6. نگه داشتن ستون‌هایی که مقدار گمشده زیاد دارند.
+  7. حذف ستون `protocol` (۱۰۰٪ TCP) و حذف ردیف‌های تکراری کامل.
 - **دلیل هر کار:**
-  - **ستون‌های شناسه:** برچسب‌های دیتاست از روی IP مهاجم ساخته شده‌اند (مقاله Shafi et al. 2025). اگر IP یا زمان در ویژگی‌ها بماند، مدل به‌جای رفتار حمله «آدرس مهاجم» را حفظ می‌کند. این یعنی نشت داده (data leakage).
-  - **کلاس‌های کوچک:** با چند صد نمونه نمی‌شود مدل قابل اعتمادی ساخت. همین تصمیم را مقاله مرجع هم گرفته، پس مقایسه با جدول ۶ مقاله منصفانه می‌ماند.
-  - **ترتیب flag و `try_cast`:** `try_cast` متن «not a complete handshake» را null می‌کند و این اطلاعات از دست می‌رود. پس flag باید قبل از آن ساخته شود.
-  - **sentinel:** مدل‌های درختی MLlib مقدار گمشده را قبول نمی‌کنند. `-1e9` از کوچک‌ترین مقدار واقعی داده (−33,264,237) کمتر است، پس درخت می‌تواند با یک split «گمشده» را از مقدار واقعی جدا کند. این شرط با `assert` چک می‌شود.
-  - **ردیف تکراری:** اطلاعات جدیدی نمی‌دهد. اگر یک نسخه در train و نسخه دیگر در test بیفتد، نتیجه بیش از حد خوب نشان داده می‌شود.
+  - **شناسه‌ها:** برچسب‌های دیتاست از روی IP مهاجم ساخته شده‌اند (Shafi et al. 2025). اگر IP یا زمان در ویژگی‌ها بماند، مدل به‌جای رفتار حمله «آدرس مهاجم» را حفظ می‌کند. این نشت داده (data leakage) است.
+  - **کلاس‌های کوچک:** با چند صد نمونه نمی‌شود مدل قابل اعتماد ساخت یا آن را منصفانه ارزیابی کرد. مقاله مرجع هم همین کار را کرده، پس مقایسه با جدول ۶ مقاله معنی دارد.
+  - **ترتیب flag و `try_cast`:** `try_cast` متن «not a complete handshake» را null می‌کند و این اطلاعات گم می‌شود. پس flag قبل از آن ساخته می‌شود.
+  - **sentinel:** مدل‌های درختی MLlib مقدار گمشده قبول نمی‌کنند. `-1e9` از کوچک‌ترین مقدار واقعی (−33,264,237) کمتر است، پس درخت با یک split «گمشده» را از مقدار واقعی جدا می‌کند. این شرط با `assert` چک می‌شود.
+  - **ستون‌های پرگمشده:** مقاله (بخش 5.6) نشان داده ویژگی‌های جدید NTLFlowLyzer (skewness، CoV، delta) جزو مفیدترین ویژگی‌ها هستند. پس ستونی فقط به خاطر مقدار گمشده زیاد حذف نشد و تصمیم نگه داشتن یا حذف به فاز ۴ سپرده شد.
+  - **ردیف تکراری:** اطلاعات جدیدی ندارد، و اگر یک نسخه در train و نسخه دیگر در test بیفتد، نتیجه بیش از حد خوب نشان داده می‌شود.
 - **نتیجه:**
   - از 48,182,782 به 44,302,493 ردیف و ۳۱۸ ستون؛
-  - 3,879,410 ردیف تکراری حذف شد (تقریباً همه Benign)؛
-  - داده پاک در Drive، مسیر `processed/clean`؛
-  - `reports/cleaning_summary.csv`.
+  - 3,879,410 ردیف تکراری حذف شد (3,879,172 تای آن Benign)؛
+  - هیچ ردیفی با ویژگی‌های یکسان و برچسب متفاوت (روی همه ستون‌ها) پیدا نشد؛
+  - پاک‌سازی کامل روی L4 حدود ۲۷ دقیقه طول کشید؛ داده پاک در Drive (`processed/clean`) و `reports/cleaning_summary.csv`.
 
-**قدم ۴: تقسیم داده و عدم توازن (`02_clean.ipynb`، مرحله ۷)**
+**فاز ۵: تقسیم داده و عدم توازن (`02_clean.ipynb`، مرحله ۷)**
 - **کار:**
-  - اول ۵٪ تصادفی از کل داده پاک به‌عنوان `test_natural` با همان نسبت واقعی (حدود ۸۹٪ Benign) کنار گذاشته شد: 2,213,358 ردیف.
-  - از ۹۵٪ باقی‌مانده یک «مجموعه کاری» ساخته شد: Benign حدود ۱.۵ میلیون، HOIC و HULK هر کدام حدود ۳۰۰ هزار، و همه ردیف‌های کلاس‌های کوچک.
-  - این مجموعه به نسبت ۷۰/۱۵/۱۵ به `train` (2,200,939)، `val` (471,219) و `test_balanced` (471,686) تقسیم شد.
+  - اول ۵٪ تصادفی از کل داده پاک به‌عنوان `test_natural` با نسبت واقعی (حدود ۸۹٪ Benign) کنار گذاشته شد: 2,213,358 ردیف.
+  - از ۹۵٪ باقی‌مانده یک «مجموعه کاری» ساخته شد: Benign حدود ۱.۵ میلیون، HOIC و HULK هر کدام حدود ۳۰۰ هزار، و همه ردیف‌های بقیه کلاس‌ها.
+  - این مجموعه ۷۰/۱۵/۱۵ به `train` (2,200,939)، `val` (471,219) و `test_balanced` (471,686) تقسیم شد.
 - **دلیل:**
-  - `test_natural` نرخ هشدار کاذب واقعی را اندازه می‌گیرد، چون در دنیای واقعی بیشتر ترافیک عادی است.
-  - کم کردن Benign باعث می‌شود داده در حافظه Colab جا شود و Benign بر آموزش غالب نشود.
-  - `val` برای انتخاب hyperparameter است، تا `test` تا فاز ۷ دست‌نخورده بماند.
-  - SMOTE استفاده نشد، به این دلایل:
-    - Spark پیاده‌سازی داخلی برای آن ندارد؛
-    - نمونه مصنوعی در فضای حدود ۴۰ بعدی قابل اعتماد نیست؛
-    - داده آن‌قدر بزرگ است که کم کردن Benign به‌همراه class weight کافی است.
-- **نتیجه:** `processed/splits` در Drive (partition بر اساس `split`) و `reports/split_summary.csv`.
+  - `test_natural` نرخ هشدار کاذب واقعی را اندازه می‌گیرد، چون در شبکه واقعی بیشتر ترافیک عادی است.
+  - کم کردن Benign داده را در حافظه Colab جا می‌دهد و نمی‌گذارد Benign بر آموزش غالب شود. به‌جای SMOTE از class weight استفاده شد: Spark پیاده‌سازی داخلی SMOTE ندارد و داده واقعی کافی داریم.
+  - انتخاب مدل و hyperparameter فقط روی `val` با macro-F1 انجام می‌شود؛ هر دو test تا فاز ۷ دست‌نخورده می‌مانند.
+- **نتیجه:** `processed/splits` در Drive و `reports/split_summary.csv`.
 
-**قدم ۵: انتخاب ویژگی بر اساس دانش حوزه (فاز 4a، طاها)**
-- **کار:** طاها ۴۲ ویژگی را بر اساس رفتار هر حمله انتخاب کرد، در ۱۴ خانواده ویژگی. در بازبینی ۱۰ دسامبر:
-  - نام ۲۵ ستون به نام واقعی ستون‌های دیتاست اصلاح شد؛
-  - توضیح کلاس‌ها با نتایج EDA هماهنگ شد؛
-  - مثال‌های ساختگی با میانه‌های اندازه‌گیری‌شده جایگزین شد؛
-  - ادعاهای تأییدنشده مقاله علامت خوردند.
-- **دلیل:** یک مجموعه ویژگی قابل توضیح که هر ستونش دلیل امنیتی دارد.
-- **نتیجه:**
-  - `docs/PHASE_4A_FEATURE_SELECTION.md` و نسخه Word آن؛
-  - `reports/features_domain42.csv`؛
-  - ستون `fwd_init_win_bytes` به‌عنوان «اثر محیط آزمایشگاه» (lab artifact) علامت خورد.
+**فاز 4a: ویژگی‌های حوزه‌ای (طاها)**
+- **کار:** طاها ۴۲ ویژگی را بر اساس رفتار هر حمله انتخاب کرد. قبل از آموزش، نام ۲۵ ستون لیست او به نام واقعی ستون‌های دیتاست اصلاح شد.
+- **دلیل:** یک مجموعه ویژگی کوچک و قابل توضیح که هر ستونش دلیل امنیتی دارد.
+- **نتیجه:** `reports/features_domain42.csv` و `docs/PHASE_4A_FEATURE_SELECTION.md`. ستون `fwd_init_win_bytes` به‌عنوان «اثر محیط آزمایشگاه» (lab artifact) علامت خورد.
 
-**قدم ۶: دور اول مدل‌سازی (فاز ۶، Round 1، `04_models_*.ipynb`)**
-- **کار:**
-  - DT، RF و XGBoost روی ۴۲ ویژگی، برای هر دو کار binary و multi؛
-  - برای هر مدل ۴ ترکیب hyperparameter؛
-  - انتخاب بهترین ترکیب روی `val` با macro-F1؛
-  - class weight برابر total/(k×count) که فقط از `train` محاسبه می‌شود؛
-  - یک بار دیگر RF بدون `fwd_init_win_bytes` (۴۱ ویژگی).
-- **دلیل:** macro-F1 به همه کلاس‌ها وزن برابر می‌دهد. اگر از accuracy یا weighted-F1 استفاده کنیم، Benign که بزرگ‌ترین کلاس است نتیجه را خوب نشان می‌دهد و ضعف کلاس‌های کوچک دیده نمی‌شود.
+**فاز ۶، Round 1: مدل‌سازی روی ۴۲ ویژگی (`04_models.ipynb`)**
+- **کار:** DT، RF و XGBoost (XGBoost روی GPU کارت L4)، برای binary و multi. برای هر مدل ۴ ترکیب hyperparameter، و انتخاب بهترین با macro-F1 روی `val`. class weight برابر total/(k×count)، فقط از `train`. یک بار دیگر RF بدون ستون‌های window.
+- **دلیل:** macro-F1 به همه کلاس‌ها وزن برابر می‌دهد؛ accuracy در داده نامتوازن ضعف کلاس‌های کوچک را پنهان می‌کند.
 - **نتیجه (روی `val`):**
+  - binary: XGB 0.9575، DT 0.9575، RF 0.9574؛ Benign FPR حدود ۸.۷٪.
+  - multi: XGB 0.8452، DT 0.8422، RF 0.8393؛ Benign FPR حدود ۹.۵٪؛ کمترین Recall: HOIC با 0.498.
+  - بدون window (RF): binary 0.9560، multi 0.8240.
+  - هر سه مدل با هر تنظیمی به یک سقف رسیدند.
 
-| کار | بهترین مدل | macro-F1 | کمترین Recall | Benign FPR |
-|---|---|---|---|---|
-| binary، ۴۲ ویژگی | XGBoost (depth 6، 400 درخت) | 0.9575 | 0.913 (Benign) | 8.7% |
-| multi، ۴۲ ویژگی | XGBoost (depth 10، 400 درخت) | 0.8452 | 0.498 (HOIC) | 9.5% |
-| binary، ۴۱ ویژگی (فقط RF) | RF (100 درخت، depth 20) | 0.9560 | 0.912 (Benign) | 8.8% |
-| multi، ۴۱ ویژگی (فقط RF) | RF (100 درخت، depth 20) | 0.8240 | 0.498 (HOIC) | 10.5% |
+**بررسی سقف (`04b_ambiguity_check.ipynb`)**
+- **کار:** شمردیم چند ردیف `train` دقیقاً همان مقادیر ویژگی را دارند که ردیفی با برچسب دیگر.
+- **دلیل:** وقتی همه مدل‌ها با هر تنظیمی به یک عدد می‌رسند، مشکل احتمالاً از داده (ویژگی‌ها) است، نه از مدل.
+- **نتیجه:** روی ۴۲ ویژگی، 362,656 ردیف از 2,200,939 ردیف `train` (۱۶.۵٪) با ردیفی از کلاس دیگر یکسان‌اند: HOIC 0.499، SSH 0.499، Bot 0.501، Benign 0.094، Slowloris 0.033، HULK 0.004. روی همه ۳۱۶ ویژگی هیچ ردیف مبهمی نیست.
 
-  همه مدل‌ها و همه تنظیمات تقریباً به یک سقف می‌رسند. فایل‌ها: `reports/val_results_*.csv`، `rf_importance_*.csv` و `dt_rules_*.txt` (در Drive).
+**فاز 4b: انتخاب ویژگی data-driven (`03_features.ipynb`)**
+- **کار:** فقط روی `train`: حذف ستون‌های ثابت، حذف یکی از هر جفت ستون با همبستگی بیش از 0.95، رتبه‌بندی با اهمیت Random Forest (تأیید با ANOVA)، و ۱۰ ویژگی مهم هر حمله.
+- **دلیل:** ۴۲ ویژگی سقف داشت. یک مجموعه ساخته شد که از روی داده انتخاب شده و ردیف‌های مبهم را جدا می‌کند.
+- **نتیجه:** از ۳۱۶ ستون، ۵۸ ستون ماند (۸ تا هم در domain42، ۳۲ فقط از داده، ۱۸ ستون domain با اهمیت کم). حذف‌شده‌ها: ۳ ثابت، ۱۳۹ همبسته، ۱۱۶ کم‌اهمیت. مهم‌ترین‌ها: `bwd_packets_IAT_mode`، `fwd_packets_IAT_max` و ویژگی‌های header bytes. `fwd_init_win_bytes` رتبه ۷ و `bwd_init_win_bytes` رتبه ۱۱ است. چک ابهام روی ۵۸ ستون: صفر ردیف مبهم. فایل‌ها: `reports/feature_report.csv`، `figures/feature_importance.png`، `figures/feature_attack_heatmap.png`.
 
-**قدم ۷: پیدا کردن علت سقف (`04b_ambiguity_check.ipynb`)**
-- **کار:** شمردیم چند ردیف `train` دقیقاً همان مقدار ویژگی را دارند که ردیفی با برچسب دیگر.
-- **دلیل:** وقتی همه مدل‌ها با هر تنظیمی به یک عدد می‌رسند، احتمالاً مشکل از داده است نه مدل.
-- **نتیجه:**
-  - روی ۴۲ ویژگی حدود نیمی از ردیف‌های DDoS_HOIC (0.499)، Brute_Force_SSH (0.499) و Bot (0.501) و ۹.۴٪ از Benign با کلاس‌های دیگر دقیقاً یکسان‌اند. این همان Recall حدود ۰.۵ و FPR حدود ۹٪ است.
-  - حذف `fwd_init_win_bytes` هیچ فرقی نمی‌دهد.
-  - روی همه ۳۱۶ ویژگی هیچ ردیف مبهمی وجود ندارد.
-  - فایل‌ها: `reports/ambiguity_by_class.csv` و `ambiguity_pairs.csv`.
+**فاز ۶، Round 2: مدل‌سازی روی ۵۸ ویژگی**
+- **کار:** همان نوت‌بوک با `FEATURE_SET = "data"`؛ هر سه مدل، هر دو کار؛ و یک بار RF بدون دو ستون window (۵۶ ویژگی).
+- **نتیجه (روی `val`):**
+  - binary: XGB 0.9997، DT 0.9995، RF 0.9987؛ Benign FPR 0.04٪.
+  - multi: XGB 0.9988، DT 0.9862، RF 0.9696؛ Benign FPR 0.05٪.
+  - بدون window (RF): binary 0.9918 (FPR 1.6٪)، multi 0.9692 (F1 Slowloris 0.77، HOIC 0.96، Bot 0.975).
 
-### تغییرات نسبت به برنامه اولیه (پروپوزال)
+**فاز ۷: ارزیابی نهایی (`05_evaluate.ipynb`)**
+- **کار:** ۱۶ مدل ذخیره‌شده (۴ مجموعه ویژگی × ۲ کار × مدل‌های موجود) روی `test_balanced` و `test_natural`. Precision/Recall/F1 هر کلاس، macro-F1، Benign FPR، برای binary ROC-AUC و PR-AUC، confusion matrix، و مقایسه با جدول ۶ مقاله.
+- **دلیل:** اولین بار است که test خوانده می‌شود، پس این عددها تخمین منصفانه عملکرد هستند.
+- **نتیجه:** نمره test در همه مدل‌ها تقریباً همان نمره `val` است. بهترین مدل: XGBoost روی ۵۸ ویژگی data-driven.
+  - binary: macro-F1 0.9997 (balanced) و 0.9991 (natural)، Benign FPR 0.04٪، PR-AUC 1.000.
+  - multi: 0.9989 (balanced) و 0.9756 (natural).
+  - فایل‌ها: `reports/test_results.csv`، `confusion_matrices.csv`، `paper_comparison.csv`، `figures/cm_*.png`.
 
-| تغییر | چرا منطقی است | ریسک |
-|---|---|---|
-| مدل‌ها اول روی ۴۲ ویژگی طاها، بعد روی مجموعه data-driven، و در فاز ۷ مقایسه | دو روش انتخاب ویژگی مستقیم مقایسه می‌شوند و این خودش یک نتیجه قابل گزارش است | زمان بیشتر. حالا می‌دانیم ۴۲ ویژگی سقف دارد، پس دور دوم باید ویژگی‌هایی را نگه دارد که ردیف‌های مبهم را جدا می‌کنند |
-| اضافه شدن «همه ویژگی‌ها» به‌عنوان مجموعه سوم (Experiment B) | نشان می‌دهد انتخاب ویژگی چقدر دقت و زمان را عوض می‌کند | آموزش روی ۳۱۶ ستون کندتر است |
-| دو کار binary و multi-class | پروپوزال فقط «تفکیک عادی از مخرب» را گفته بود؛ multi-class نوع حمله را هم می‌گوید | کار و گزارش دو برابر |
-| حذف حملات وب و Infiltration (۱۰ کلاس) | تعداد نمونه خیلی کم؛ مقاله مرجع هم حذف کرده | پروپوزال این حمله‌ها را جزو پوشش نام برده بود؛ باید در گزارش توضیح داده شود. یافته‌های EDA اول ادغام آن‌ها در `Web_Attack` را پیشنهاد کرده بود که بعداً تغییر کرد |
-| حذف IP، port و timestamp | جلوگیری از نشت داده | `dst_port` شاید اطلاعات مفید داشته باشد (Experiment A، فقط اگر وقت باشد) |
-| دانلود از Hugging Face به‌جای Drive و استفاده از Spark 4.0 | داده کامل و بدون خطای کپی؛ سازگاری با Java 21 | وابستگی به در دسترس بودن Hugging Face |
-| sentinel `-1e9` به‌جای حذف ردیف‌های ناقص | هیچ ردیفی از دست نمی‌رود و «گمشده بودن» خودش اطلاعات است | فقط برای مدل‌های درختی مناسب است |
-| کم کردن Benign به‌همراه class weight، بدون SMOTE | جا شدن در حافظه؛ داده مصنوعی لازم نیست | `train` توزیع واقعی ندارد؛ برای همین `test_natural` جدا شد |
-| XGBoost با `weight_col` به‌جای `scale_pos_weight` | یک روش وزن‌دهی برای هر دو کار؛ در binary همان اثر را دارد | در `PROJECT_PLAN.md` هنوز `scale_pos_weight` نوشته شده |
-| حذف baseline `GBTClassifier` و استفاده نکردن از `CrossValidator` | کمبود وقت و حافظه | تنظیم hyperparameter محدود است (۴ ترکیب برای هر مدل) |
-| آزمایش بدون `fwd_init_win_bytes` | این ستون احتمالاً اثر محیط آزمایشگاه است | در multi-class حذفش 0.015 از macro-F1 کم می‌کند (GoldenEye از F1 1.0 به 0.873) |
+### تغییرات نسبت به برنامه اولیه و دلیل آن‌ها
 
-### کارهای باقی‌مانده
+> **ناهماهنگی با منبع:** خود پروپوزال فقط دیتاست، Hugging Face به‌عنوان منبع داده، و سه مدل را نام برده است. کپی از Drive، ادغام کلاس‌های کوچک و حذف ستون‌های پرگمشده در پروپوزال نیامده‌اند؛ این‌ها از برنامه کاری (`PROJECT_PLAN.md`)، یافته‌های EDA و گفتگوهای اولیه آمده‌اند. تغییرهایی که واقعاً با متن پروپوزال فرق دارند: حذف حملات وب و Infiltration (پروپوزال آن‌ها را جزو پوشش نام برده) و `weight_col` به‌جای `scale_pos_weight`.
 
-1. **فاز 4b (طاها):** اجرای `03_features.ipynb` و ساخت `reports/feature_report.csv`. باید چک شود ویژگی‌هایی که ردیف‌های مبهم را جدا می‌کنند در مجموعه نهایی هستند و نشت داده ندارند.
-2. **Round 2:** آموزش هر سه مدل روی مجموعه data-driven، برای هر دو کار.
-3. **مجموعه «همه ویژگی‌ها»:** آموزش برای Experiment B.
-4. **فاز ۷:**
-   - ارزیابی روی `test_balanced` و `test_natural` (اولین بار است که test لمس می‌شود)؛
-   - confusion matrix، جدول مقایسه، PR-AUC برای binary؛
-   - مقایسه با جدول ۶ مقاله. نوت‌بوک ارزیابی هنوز نوشته نشده است.
-5. **فاز ۸:** تفسیر مدل‌ها (قوانین DT، نمودار feature importance، ارتباط ویژگی‌ها با رفتار حمله).
-6. **فاز ۹:** گزارش، اسلاید، مرتب کردن repo.
+| تغییر | دلیل |
+|---|---|
+| **Drive → Hugging Face:** داده دیگر از Drive کپی نمی‌شود و هر session مستقیم از Hugging Face دانلود و با footer چک می‌شود | یک کپی ناقص `chunk_05` بدون خطا ۶.۷ میلیون ردیف را حذف کرد. Drive هم پر شده بود و فایل‌های نتیجه sync نمی‌شدند |
+| **ادغام کلاس‌های کوچک → حذف کامل آن‌ها:** یافته‌های EDA ادغام حملات وب در `Web_Attack` را پیشنهاد کرده بود؛ در پاک‌سازی ۴ کلاس (۸۷۹ ردیف) حذف شدند | مقاله مرجع همین کار را کرده، پس مقایسه با جدول ۶ ممکن می‌ماند. یک کلاس ادغامی از چند حمله با رفتار متفاوت و چند صد نمونه قابل اعتماد نیست. در گزارش باید گفته شود این حمله‌ها پوشش داده نمی‌شوند |
+| **حذف ستون‌های پرگمشده → نگه داشتن آن‌ها:** گمشده‌ها با sentinel `-1e9` پر شدند | مقاله نشان داده ویژگی‌های جدید NTLFlowLyzer جزو مفیدترین‌اند؛ انتخاب ستون به فاز ۴ سپرده شد. [نامشخص – باید بررسی شود] که برنامه «حذف» دقیقاً در کدام سند اولیه آمده بود؛ `PROJECT_PLAN.md` الان صریحاً می‌گوید حذف نکنید |
+| **یک مجموعه ویژگی → دو دور:** Round 1 با ۴۲ ویژگی حوزه‌ای، Round 2 با ۵۸ ویژگی data-driven | دو روش انتخاب ویژگی مستقیم مقایسه می‌شوند. Round 1 سقف داشت و Round 2 نشان داد علت سقف ویژگی‌ها بودند، نه مدل‌ها |
+| آزمایش بدون ستون‌های window | این ستون‌ها احتمالاً مقدار ثابت سیستم‌عامل ماشین‌های آزمایشگاه‌اند، نه رفتار حمله |
+| XGBoost با `weight_col` به‌جای `scale_pos_weight` | یک روش وزن‌دهی برای هر دو کار؛ در binary همان اثر را دارد |
+| بدون SMOTE؛ کم کردن Benign به‌همراه class weight | Spark SMOTE داخلی ندارد؛ داده واقعی کافی است؛ `test_natural` توزیع واقعی را حفظ می‌کند |
+| Spark 4.0 به‌جای 3.5 | سازگاری با Java 21 در Colab |
+| آزمایش «همه ویژگی‌ها» (Experiment B) اجرا نشد | [نامشخص – باید بررسی شود] تصمیم نهایی. چک ابهام روی ۳۱۶ ستون انجام شده، ولی مدلی روی آن آموزش داده نشده است |
+
+### چرا Round 1 به سقف خورد و Round 2 چطور از آن گذشت
+
+تصور کنید دو flow داریم: یکی حمله HOIC و یکی Bot. اگر فقط با ۴۲ عدد به آن‌ها نگاه کنیم و هر ۴۲ عدد دقیقاً یکی باشد، هیچ مدلی (حتی بهترین مدل دنیا) نمی‌تواند بگوید کدام کدام است. فقط می‌تواند حدس بزند. در `train` این وضعیت برای ۱۶.۵٪ ردیف‌ها برقرار بود: نیمی از HOIC، SSH و Bot، و ۹.۴٪ از Benign. برای همین Recall این کلاس‌ها حدود ۰.۵ و FPR حدود ۹٪ بود، و هیچ تنظیم یا مدل قوی‌تری آن را بهتر نکرد.
+
+> **ناهماهنگی کوچک:** در خلاصه شما سقف «حدود 0.957 macro-F1 و 8.7٪ FPR» برای همه مدل‌هاست. این عدد مال binary است؛ سقف multi-class حدود 0.845 با FPR حدود ۹.۵٪ بود.
+
+ویژگی‌های ۴۲گانه آن جزئیاتی را که این flowها را از هم جدا می‌کند نداشتند. روی همه ۳۱۶ ستون هیچ ردیف مبهمی نبود، پس اطلاعات لازم در داده بود. فاز 4b ستون‌ها را از روی خود داده انتخاب کرد (اندازه header بسته‌ها، فاصله زمانی بسته‌ها، window اولیه TCP و غیره). با این ۵۸ ستون تعداد ردیف‌های مبهم صفر شد و مدل‌ها از 0.957 به 0.9997 (binary) و از 0.845 به 0.9989 (multi) رسیدند.
+
+### نتایج نهایی در عمل یعنی چه
+
+- **هشدار کاذب:** روی `test_natural` (توزیع واقعی)، مدل binary از 1,958,923 flow عادی فقط ۷۹۵ تا را حمله اعلام کرد (FPR 0.04٪). مدل Round 1 حدود ۸.۷٪ هشدار کاذب داشت، یعنی حدود ۲۰۰ برابر بیشتر. با ۸.۷٪، تیم امنیت در هشدار غرق می‌شود و هشدارها را نادیده می‌گیرد (alert fatigue).
+- **حمله‌های از دست رفته:** مدل binary از 254,435 حمله فقط ۱۵ تا را ندید (Recall حدود 0.99994).
+- **ضعف Slowloris:** در multi-class روی `test_natural`، Recall Slowloris 0.9975 است (۳۹۲ از ۳۹۳)، ولی Precision آن 0.63 است: ۲۳۰ flow عادی هم Slowloris نامیده شدند. ۲۳۰ از حدود ۲ میلیون Benign خیلی کم است (0.012٪)، ولی چون کل Slowloris فقط ۳۹۳ flow است، همین ۲۳۰ تا Precision را پایین می‌آورد. این همان افت macro-F1 از 0.9989 به 0.9756 است. بقیه کلاس‌ها F1 بالای 0.988 دارند. در binary این خطا دیده نمی‌شود، چون آن ۲۳۰ flow در هر حال «حمله» حساب می‌شوند.
+- **مقایسه با مقاله:** روی `test_balanced`، F1 هر ۱۰ کلاس XGBoost data-driven برابر یا بیشتر از جدول ۶ مقاله است.
+  > **ناهماهنگی:** این ادعا فقط روی `test_balanced` درست است. روی `test_natural`، F1 Slowloris (0.77) از عدد مقاله (0.97) کمتر است. مقایسه تقریبی است، چون مقاله test set دیگری دارد.
+- **احتیاط:** همه داده از یک شبکه آزمایشگاهی آمده است. ستون‌های window و header bytes در فهرست مهم‌ترین‌ها هستند و ممکن است به سیستم‌عامل ماشین‌های آزمایشگاه وابسته باشند. بدون دو ستون window، binary به FPR 1.6٪ و multi روی `test_natural` به 0.8602 می‌رسد. پس عدد 0.9997 تا حدی به ویژگی‌های همین آزمایشگاه تکیه دارد و برای شبکه دیگر تضمین نمی‌شود.
 
 ---
 
 ## بخش ۲: کد ساده‌شده با توضیح کامل
 
-کد اصلی در ۹ نوت‌بوک است. چهار نوت‌بوک مدل‌سازی (`04_models_*`) تقریباً یکی هستند و فقط تنظیمات بالایشان فرق دارد. کد زیر همان منطق را در بخش‌های مرتب می‌آورد. هر بخش در Colab یک نوت‌بوک جدا است، چون هر بخش در یک session جدا اجرا می‌شود؛ بخش ۰ بالای همه آن‌ها می‌آید.
+کد در ۷ نوت‌بوک است (`00_setup` تا `05_evaluate`؛ نسخه‌های قدیمی با خروجی اجراها در `notebooks/archive/`). بخش‌ها به ترتیب فازها آمده‌اند. هر نوت‌بوک در Colab یک session جدا است و بخش «Phase 0» بالای همه آن‌ها می‌آید. نام‌ها و مسیرهای ذخیره (`FEATS`، `val_results_domain42_binary.csv`، `models/domain42/binary/{dt,rf,xgb}`) عوض نشده‌اند.
 
 ```python
-# === Step 0: Shared setup (top of every notebook) ===
+# === Phase 0: Setup, shared cell at the top of every notebook (includes the Phase 4a domain list) ===
 !pip install -q "pyspark==4.0.*" xgboost huggingface_hub
 import os, glob, json, shutil, subprocess, time
 import numpy as np, pandas as pd, matplotlib.pyplot as plt
@@ -199,7 +197,7 @@ assert len(DOMAIN42) == 42
 **توضیح:** این بخش بالای هر نوت‌بوک می‌آید. Spark را به اندازه همان runtime تنظیم می‌کند (CPU یا L4)، تا نه حافظه هدر برود و نه خطای کمبود حافظه بگیریم. `load_split` هر split را یک بار از Drive به دیسک محلی Colab کپی می‌کند، چون خواندن مستقیم از Drive کند است. لیست ۴۲ ویژگی فقط یک بار اینجا تعریف شده، تا همه نوت‌بوک‌ها دقیقاً یک لیست را استفاده کنند.
 
 ```python
-# === Step 1: Download the raw data and verify it (notebooks 01_eda and 02_clean) ===
+# === Phase 1: Download the raw data from Hugging Face and verify it (notebooks 01_eda and 02_clean) ===
 !hf download init5iv3/BCCC-CSE-CIC-IDS2018 --repo-type dataset --local-dir /content/data --include "*.parquet"
 import pyarrow.parquet as pq
 
@@ -225,7 +223,7 @@ raw = spark.read.parquet(*sorted(files.values()))
 **توضیح:** داده مستقیم از Hugging Face دانلود می‌شود. قبلاً یک کپی ناقص از Drive بدون هیچ خطایی ۶.۷ میلیون ردیف را حذف کرده بود. تعداد ردیف هر فایل در footer فایل parquet ذخیره است، پس چک کامل حدود یک ثانیه طول می‌کشد. اگر تعداد کل درست نباشد، `assert` اجرا را متوقف می‌کند.
 
 ```python
-# === Step 2: Exploratory data analysis (notebook 01_eda) ===
+# === Phase 2: Exploratory data analysis (notebook 01_eda) ===
 import seaborn as sns
 
 # 2a: class counts and distribution
@@ -297,7 +295,7 @@ eda_sample.to_csv(f"{BASE}/reports/eda_sample.csv", index=False)
 همه نتایج در Drive ذخیره می‌شود، تا در فاز ۳ تصمیم‌ها (مثلاً sentinel و حذف `protocol`) بر اساس عدد گرفته شوند.
 
 ```python
-# === Step 3: Cleaning functions, tested on a 1% sample (notebook 02_clean, Steps 1-5) ===
+# === Phase 3: Cleaning, part 1: functions tested on a 1% sample (notebook 02_clean, Steps 1-5) ===
 ID_COLS = ["flow_id", "timestamp", "src_ip", "dst_ip", "src_port", "dst_port"]   # labels were built from attacker IPs
 SMALL_CLASSES = ["Brute_Force_Web", "Brute_Force_XSS", "SQL_Injection", "Infiltration"]  # Shafi et al. 2025, Sect. 3.1
 HANDSHAKE_TEXT = "not a complete handshake"
@@ -358,7 +356,7 @@ if RUN_DEV_CHECKS:
 توابع اول روی نمونه ۱٪ تست می‌شوند، چون اجرای هر اشتباه روی ۴۸ میلیون ردیف ده‌ها دقیقه وقت می‌گیرد. بلوک `RUN_DEV_CHECKS` همان چک‌های نوت‌بوک اصلی است: هیچ مقدار بدی نماند، `protocol` فقط TCP است، و تعداد ردیف‌های تکراری و متناقض.
 
 ```python
-# === Step 4: Clean all 48M rows and checkpoint to Drive (notebook 02_clean, Step 6; L4 runtime) ===
+# === Phase 3: Cleaning, part 2: all 48M rows, checkpoint to Drive (notebook 02_clean, Step 6; L4 runtime) ===
 spark.conf.set("spark.sql.shuffle.partitions", "400")   # dropDuplicates on 48M rows is one big shuffle
 
 labeled = text_to_numbers(drop_ids_and_small_classes(raw))
@@ -390,7 +388,7 @@ shutil.copytree("/content/clean", f"{BASE}/processed/clean")
 **توضیح:** همان توابع بخش ۳ روی کل داده اجرا می‌شوند. sentinel یک بار دیگر روی داده کامل چک می‌شود، چون نمونه ۱٪ ممکن است کوچک‌ترین مقدار واقعی را نداشته باشد. خروجی اول روی دیسک محلی نوشته می‌شود (سریع) و بعد به Drive کپی می‌شود، تا session بعدی مجبور نباشد ۲۰ تا ۴۰ دقیقه دوباره پاک‌سازی کند. `assert` آخر چک می‌کند که ۳۱۸ ستون مانده و تنها ستون متنی `label` است.
 
 ```python
-# === Step 5: Test sets and the balanced working set (notebook 02_clean, Step 7) ===
+# === Phase 5: Splits: test_natural, balanced working set, train/val/test_balanced (notebook 02_clean, Step 7) ===
 class_counts = {r["label"]: r["after"] for r in counts_after.collect()}
 TARGET = {"Benign": 1_500_000, "DDoS_HOIC": 300_000, "DoS_HULK": 300_000}   # all other classes: keep every row
 # fraction per class, computed on the 95% that remains after the natural test set
@@ -418,109 +416,7 @@ splits = spark.read.parquet("/content/splits")
 **توضیح:** اول ۵٪ از داده با توزیع واقعی برای `test_natural` جدا می‌شود. این مجموعه فقط در فاز ۷ استفاده می‌شود و نرخ هشدار کاذب واقعی را نشان می‌دهد. از بقیه، کلاس‌های بزرگ کم می‌شوند و بعد ۷۰/۱۵/۱۵ تقسیم می‌شوند. چون ردیف‌های تکراری قبلاً حذف شده‌اند، هیچ ردیفی هم در train و هم در test نیست. `seed` ثابت است، پس هر بار همان تقسیم ساخته می‌شود.
 
 ```python
-# === Step 6: Data-driven feature selection, Phase 4b (notebook 03_features; written, not run yet) ===
-spark, CORES = start_spark()
-train = load_split(spark, "train").cache()
-ALL_FEATS = [c for c in train.columns if c not in ("label", "is_attack")]
-
-# 6a: constant columns carry no information
-stddev = train.select([F.stddev(c).alias(c) for c in ALL_FEATS]).first().asDict()
-constant = [c for c, v in stddev.items() if not v]
-nonconstant = [c for c in ALL_FEATS if c not in constant]
-
-# 6b: ~20k rows per class in pandas; drop one of each pair with |r| > 0.95 (a domain column is kept)
-class_counts = {r["label"]: r["count"] for r in train.groupBy("label").count().collect()}
-sample = train.sampleBy("label", {k: min(1.0, 20000 / n) for k, n in class_counts.items()}, seed=42).toPandas()
-corr = sample[nonconstant].replace(MISSING, np.nan).corr().abs()   # sentinel would distort the correlation
-upper = corr.where(np.triu(np.ones(corr.shape), 1).astype(bool))  # each pair once
-dropped_corr = {}                                                  # dropped column -> the column it duplicates
-for a in upper.columns:
-    for b in upper.index[upper[a] > 0.95]:
-        if a in dropped_corr or b in dropped_corr:
-            continue
-        drop, keep = (a, b) if (b in DOMAIN42 and a not in DOMAIN42) else (b, a)
-        dropped_corr[drop] = keep
-candidates = [c for c in nonconstant if c not in dropped_corr]
-
-# 6c: Random Forest importance on 10 classes, cross-checked with the ANOVA F-test
-from pyspark.ml.feature import VectorAssembler, StringIndexer
-from pyspark.ml.classification import RandomForestClassifier
-from sklearn.feature_selection import f_classif
-
-sdf = spark.createDataFrame(sample[candidates + ["label"]])
-sdf = StringIndexer(inputCol="label", outputCol="y").fit(sdf).transform(sdf)
-sdf = VectorAssembler(inputCols=candidates, outputCol="features").transform(sdf)
-rf = RandomForestClassifier(labelCol="y", numTrees=100, maxDepth=12, seed=42).fit(sdf)
-importance = pd.Series(rf.featureImportances.toArray(), index=candidates).sort_values(ascending=False)
-
-X = sample[candidates].replace(MISSING, np.nan)
-f_values, _ = f_classif(X.fillna(X.median()).fillna(0), sample["label"])   # ANOVA needs real numbers
-anova = pd.Series(f_values, index=candidates).fillna(0)
-rank = pd.DataFrame({"rf_importance": importance, "anova_rank": anova.rank(ascending=False)})
-rank["rf_rank"] = rank["rf_importance"].rank(ascending=False)
-
-# 6d: top 10 features per attack (one attack vs Benign)
-top_attacks = {c: [] for c in candidates}
-for attack in sorted(set(sample["label"]) - {"Benign"}):
-    s = sample[sample["label"].isin(["Benign", attack])]
-    d = spark.createDataFrame(s[candidates].assign(y=(s["label"] == attack).astype(float)))
-    d = VectorAssembler(inputCols=candidates, outputCol="features").transform(d)
-    m = RandomForestClassifier(labelCol="y", numTrees=50, maxDepth=10, seed=42).fit(d)
-    for c in pd.Series(m.featureImportances.toArray(), index=candidates).nlargest(10).index:
-        top_attacks[c].append(attack)
-
-# 6e: decide and save: keep top 40 by RF, or a domain column with some importance
-TOP_N = 40
-top_set = set(rank.sort_values("rf_rank").index[:TOP_N])
-rows = []
-for c in ALL_FEATS:
-    if c in constant:
-        status, reason = "dropped", "constant"
-    elif c in dropped_corr:
-        status, reason = "dropped", f"|r|>0.95 with {dropped_corr[c]}"
-    elif c in top_set and c in DOMAIN42:
-        status, reason = "kept", "data + domain"
-    elif c in top_set:
-        status, reason = "kept", "data only"
-    elif c in DOMAIN42 and rank.loc[c, "rf_importance"] > 0.001:
-        status, reason = "kept", "domain, low importance"
-    else:
-        status, reason = "dropped", "low importance" + (" (domain pick)" if c in DOMAIN42 else "")
-    r = rank.loc[c] if c in rank.index else None
-    rows.append({"column": c, "status": status, "reason": reason, "in_domain_42": c in DOMAIN42,
-                 "rf_importance": None if r is None else round(r["rf_importance"], 5),
-                 "importance_rank": None if r is None else int(r["rf_rank"]),
-                 "anova_rank": None if r is None else int(r["anova_rank"]),
-                 "top_attacks": ", ".join(top_attacks.get(c, []))})
-report = pd.DataFrame(rows).sort_values(["status", "importance_rank"])
-report.to_csv(f"{BASE}/reports/feature_report.csv", index=False)
-
-# 6f: figures: top 20 features (orange = domain) and feature x attack heatmap
-top20 = rank.sort_values("rf_rank").head(20)[::-1]
-plt.figure(figsize=(8, 7))
-plt.barh(top20.index, top20["rf_importance"], color=["tab:orange" if c in DOMAIN42 else "tab:blue" for c in top20.index])
-plt.title("Top 20 features (Random Forest, 10 classes); orange = in domain list")
-plt.tight_layout(); plt.savefig(f"{BASE}/reports/feature_importance.png", dpi=150); plt.show()
-
-attacks = sorted(set(sample["label"]) - {"Benign"})
-shown = [c for c in rank.sort_values("rf_rank").index if top_attacks[c]][:30]
-heat = pd.DataFrame([[1 if a in top_attacks[c] else 0 for a in attacks] for c in shown], index=shown, columns=attacks)
-plt.figure(figsize=(9, 10)); plt.imshow(heat, cmap="Blues", aspect="auto")
-plt.xticks(range(len(attacks)), attacks, rotation=60, ha="right"); plt.yticks(range(len(shown)), shown)
-plt.title("Which features are in each attack's top 10 (vs Benign)")
-plt.tight_layout(); plt.savefig(f"{BASE}/reports/feature_attack_heatmap.png", dpi=150); plt.show()
-```
-
-**توضیح:** انتخاب ویژگی از روی داده در چهار مرحله انجام می‌شود:
-1. حذف ستون‌های ثابت؛
-2. حذف یکی از هر دو ستون خیلی همبسته، که اطلاعات تکراری دارند؛
-3. رتبه‌بندی با اهمیت Random Forest و تأیید آن با ANOVA؛
-4. پیدا کردن ۱۰ ویژگی مهم هر حمله در برابر Benign.
-
-همه این محاسبات فقط روی `train` انجام می‌شود، تا `val` و `test` روی انتخاب ویژگی اثر نگذارند. خروجی یک جدول است که برای هر ستون وضعیت و دلیل را نوشته، به‌همراه دو نمودار. این بخش هنوز اجرا نشده است.
-
-```python
-# === Step 7: Modeling, DT -> RF -> XGBoost (one notebook replaces the four 04_models_* copies) ===
+# === Phase 6: Modeling DT -> RF -> XGBoost, Round 1 settings shown (notebook 04_models) ===
 TASK = "multi"            # "binary" (Benign vs attack) or "multi" (10 classes)
 FEATURE_SET = "domain42"  # "domain42" (Round 1) or "data" (Round 2, from feature_report.csv)
 DROP_WIN = True           # True = without fwd_/bwd_init_win_bytes (possible lab artifacts)
@@ -644,9 +540,12 @@ results.to_csv(path, index=False)
 - برای هر مدل ۴ ترکیب hyperparameter آموزش داده می‌شود، و بهترین ترکیب با macro-F1 روی `val` انتخاب و در Drive ذخیره می‌شود.
 - `test` در این مرحله اصلاً خوانده نمی‌شود، تا ارزیابی نهایی منصفانه بماند.
 - زمان آموزش هم ثبت می‌شود، چون در درس کلان‌داده مقایسه زمان اجرا هم مهم است.
+- `RUN` از تنظیم‌ها ساخته می‌شود (مثلاً `domain42_nowin`)، پس هر ترکیب فایل و پوشه جدا دارد و نتیجه قبلی پاک نمی‌شود.
+
+نتیجه Round 1 روی `val`: binary حدود 0.9575 برای هر سه مدل، multi بین 0.839 و 0.845.
 
 ```python
-# === Step 8: Why do all models stop at the same score? (notebook 04b_ambiguity_check) ===
+# === Phase 6b: Why do all Round 1 models stop at the same score? (notebook 04b_ambiguity_check) ===
 # A train row is "ambiguous" when the exact same feature values also appear with another label.
 # No model can separate such rows, so their share is a ceiling on recall.
 spark, CORES = start_spark()
@@ -682,9 +581,256 @@ pd.concat(summary).to_csv(f"{BASE}/reports/ambiguity_by_class.csv", index=False)
 pd.concat(pairs).to_csv(f"{BASE}/reports/ambiguity_pairs.csv", index=False)
 ```
 
-**توضیح:** وقتی DT، RF و XGBoost با هر تنظیمی به یک عدد می‌رسند، مشکل احتمالاً از ویژگی‌هاست نه از مدل. این بخش می‌شمارد چند ردیف `train` دقیقاً مثل ردیفی با برچسب دیگر هستند. نتیجه نشان داد با ۴۲ ویژگی نیمی از HOIC، SSH و Bot از کلاس‌های دیگر قابل تشخیص نیستند، ولی با همه ۳۱۶ ویژگی هیچ ردیف مبهمی نیست. پس دور دوم باید ویژگی‌های جداکننده را نگه دارد.
+**توضیح:** وقتی DT، RF و XGBoost با هر تنظیمی به یک عدد می‌رسند، مشکل احتمالاً از ویژگی‌هاست نه از مدل. این بخش می‌شمارد چند ردیف `train` دقیقاً مثل ردیفی با برچسب دیگر هستند. نتیجه نشان داد با ۴۲ ویژگی نیمی از HOIC، SSH و Bot از کلاس‌های دیگر قابل تشخیص نیستند، ولی با همه ۳۱۶ ویژگی هیچ ردیف مبهمی نیست. پس دور دوم باید ویژگی‌های جداکننده را نگه دارد. بعد از فاز 4b، دو مجموعه `data_kept` و `data_kept_nowin` هم به همین چک اضافه شدند: روی ۵۸ ستون صفر ردیف مبهم، و روی ۵۶ ستون فقط ۱۸ ردیف.
+
+```python
+# === Phase 4b: Data-driven feature selection on train only (notebook 03_features; run Dec 15) ===
+spark, CORES = start_spark()
+train = load_split(spark, "train").cache()
+ALL_FEATS = [c for c in train.columns if c not in ("label", "is_attack")]
+
+# 6a: constant columns carry no information
+stddev = train.select([F.stddev(c).alias(c) for c in ALL_FEATS]).first().asDict()
+constant = [c for c, v in stddev.items() if not v]
+nonconstant = [c for c in ALL_FEATS if c not in constant]
+
+# 6b: ~20k rows per class in pandas; drop one of each pair with |r| > 0.95 (a domain column is kept)
+class_counts = {r["label"]: r["count"] for r in train.groupBy("label").count().collect()}
+sample = train.sampleBy("label", {k: min(1.0, 20000 / n) for k, n in class_counts.items()}, seed=42).toPandas()
+corr = sample[nonconstant].replace(MISSING, np.nan).corr().abs()   # sentinel would distort the correlation
+upper = corr.where(np.triu(np.ones(corr.shape), 1).astype(bool))  # each pair once
+dropped_corr = {}                                                  # dropped column -> the column it duplicates
+for a in upper.columns:
+    for b in upper.index[upper[a] > 0.95]:
+        if a in dropped_corr or b in dropped_corr:
+            continue
+        drop, keep = (a, b) if (b in DOMAIN42 and a not in DOMAIN42) else (b, a)
+        dropped_corr[drop] = keep
+candidates = [c for c in nonconstant if c not in dropped_corr]
+
+# 6c: Random Forest importance on 10 classes, cross-checked with the ANOVA F-test
+from pyspark.ml.feature import VectorAssembler, StringIndexer
+from pyspark.ml.classification import RandomForestClassifier
+from sklearn.feature_selection import f_classif
+
+sdf = spark.createDataFrame(sample[candidates + ["label"]])
+sdf = StringIndexer(inputCol="label", outputCol="y").fit(sdf).transform(sdf)
+sdf = VectorAssembler(inputCols=candidates, outputCol="features").transform(sdf)
+rf = RandomForestClassifier(labelCol="y", numTrees=100, maxDepth=12, seed=42).fit(sdf)
+importance = pd.Series(rf.featureImportances.toArray(), index=candidates).sort_values(ascending=False)
+
+X = sample[candidates].replace(MISSING, np.nan)
+f_values, _ = f_classif(X.fillna(X.median()).fillna(0), sample["label"])   # ANOVA needs real numbers
+anova = pd.Series(f_values, index=candidates).fillna(0)
+rank = pd.DataFrame({"rf_importance": importance, "anova_rank": anova.rank(ascending=False)})
+rank["rf_rank"] = rank["rf_importance"].rank(ascending=False)
+
+# 6d: top 10 features per attack (one attack vs Benign)
+top_attacks = {c: [] for c in candidates}
+for attack in sorted(set(sample["label"]) - {"Benign"}):
+    s = sample[sample["label"].isin(["Benign", attack])]
+    d = spark.createDataFrame(s[candidates].assign(y=(s["label"] == attack).astype(float)))
+    d = VectorAssembler(inputCols=candidates, outputCol="features").transform(d)
+    m = RandomForestClassifier(labelCol="y", numTrees=50, maxDepth=10, seed=42).fit(d)
+    for c in pd.Series(m.featureImportances.toArray(), index=candidates).nlargest(10).index:
+        top_attacks[c].append(attack)
+
+# 6e: decide and save: keep top 40 by RF, or a domain column with some importance
+TOP_N = 40
+top_set = set(rank.sort_values("rf_rank").index[:TOP_N])
+rows = []
+for c in ALL_FEATS:
+    if c in constant:
+        status, reason = "dropped", "constant"
+    elif c in dropped_corr:
+        status, reason = "dropped", f"|r|>0.95 with {dropped_corr[c]}"
+    elif c in top_set and c in DOMAIN42:
+        status, reason = "kept", "data + domain"
+    elif c in top_set:
+        status, reason = "kept", "data only"
+    elif c in DOMAIN42 and rank.loc[c, "rf_importance"] > 0.001:
+        status, reason = "kept", "domain, low importance"
+    else:
+        status, reason = "dropped", "low importance" + (" (domain pick)" if c in DOMAIN42 else "")
+    r = rank.loc[c] if c in rank.index else None
+    rows.append({"column": c, "status": status, "reason": reason, "in_domain_42": c in DOMAIN42,
+                 "rf_importance": None if r is None else round(r["rf_importance"], 5),
+                 "importance_rank": None if r is None else int(r["rf_rank"]),
+                 "anova_rank": None if r is None else int(r["anova_rank"]),
+                 "top_attacks": ", ".join(top_attacks.get(c, []))})
+report = pd.DataFrame(rows).sort_values(["status", "importance_rank"])
+report.to_csv(f"{BASE}/reports/feature_report.csv", index=False)
+
+# 6f: figures: top 20 features (orange = domain) and feature x attack heatmap
+top20 = rank.sort_values("rf_rank").head(20)[::-1]
+plt.figure(figsize=(8, 7))
+plt.barh(top20.index, top20["rf_importance"], color=["tab:orange" if c in DOMAIN42 else "tab:blue" for c in top20.index])
+plt.title("Top 20 features (Random Forest, 10 classes); orange = in domain list")
+plt.tight_layout(); plt.savefig(f"{BASE}/reports/feature_importance.png", dpi=150); plt.show()
+
+attacks = sorted(set(sample["label"]) - {"Benign"})
+shown = [c for c in rank.sort_values("rf_rank").index if top_attacks[c]][:30]
+heat = pd.DataFrame([[1 if a in top_attacks[c] else 0 for a in attacks] for c in shown], index=shown, columns=attacks)
+plt.figure(figsize=(9, 10)); plt.imshow(heat, cmap="Blues", aspect="auto")
+plt.xticks(range(len(attacks)), attacks, rotation=60, ha="right"); plt.yticks(range(len(shown)), shown)
+plt.title("Which features are in each attack's top 10 (vs Benign)")
+plt.tight_layout(); plt.savefig(f"{BASE}/reports/feature_attack_heatmap.png", dpi=150); plt.show()
+```
+
+**توضیح:** انتخاب ویژگی از روی داده در چهار مرحله انجام می‌شود:
+1. حذف ستون‌های ثابت؛
+2. حذف یکی از هر دو ستون خیلی همبسته، که اطلاعات تکراری دارند؛
+3. رتبه‌بندی با اهمیت Random Forest و تأیید آن با ANOVA؛
+4. پیدا کردن ۱۰ ویژگی مهم هر حمله در برابر Benign.
+
+همه این محاسبات فقط روی `train` انجام می‌شود، تا `val` و `test` روی انتخاب ویژگی اثر نگذارند. خروجی یک جدول است که برای هر ستون وضعیت و دلیل را نوشته، به‌همراه دو نمودار. نتیجه اجرای ۱۵ دسامبر: از ۳۱۶ ستون، ۵۸ ستون نگه داشته شد (۳ ثابت، ۱۳۹ همبسته و ۱۱۶ کم‌اهمیت حذف شدند).
+
+```python
+# === Phase 6, Round 2: same notebook (04_models), only the settings cell changes ===
+TASK = "binary"           # run once with "binary" and once with "multi"
+FEATURE_SET = "data"      # the 58 columns with status == "kept" in reports/feature_report.csv
+DROP_WIN = False          # second pass with True: 56 columns, without fwd_/bwd_init_win_bytes
+MODELS = ["dt", "rf", "xgb"]   # with DROP_WIN = True only ["rf"] was run
+SQRT_WEIGHTS = False
+# Then run every cell below the settings. Outputs: models/data/<task>/, models/data_nowin/<task>/,
+# reports/val_results_data_<task>.csv, reports/val_results_data_nowin_<task>.csv
+```
+
+**توضیح:** Round 2 کد جدید ندارد؛ همان نوت‌بوک Round 1 با `FEATURE_SET = "data"` اجرا می‌شود. لیست ستون‌ها از `feature_report.csv` خوانده می‌شود، پس مدل دقیقاً روی همان ۵۸ ستون فاز 4b آموزش می‌بیند. اجرای دوم بدون دو ستون window نشان می‌دهد نتیجه چقدر به این ستون‌های مشکوک وابسته است. نتیجه روی `val`: binary تا 0.9997 و multi تا 0.9988 با XGBoost؛ بدون window با RF، binary 0.9918 و multi 0.9692.
+
+```python
+# === Phase 7: Final evaluation on both test sets (notebook 05_evaluate; L4 runtime) ===
+RUNS = ["domain42", "domain42_nowin", "data", "data_nowin"]   # Round 1 and Round 2, with and without window columns
+TASKS = ["binary", "multi"]
+TEST_SETS = ["test_balanced", "test_natural"]   # balanced like train; natural = real 89/11 mix (real false-alarm rate)
+WIN = ("fwd_init_win_bytes", "bwd_init_win_bytes")
+# Shafi et al. 2025, Table 6: per-class F1 of their best model (comparison only; their test set differs)
+PAPER_F1 = {"Benign": 0.94, "Bot": 0.99, "DoS_HULK": 0.84, "DoS_Golden_Eye": 0.93, "DDoS_LOIC_HTTP": 0.90,
+            "DoS_SlowHTTP": 0.92, "DoS_Slowloris": 0.97, "DDoS_HOIC": 0.93, "Brute_Force_FTP": 0.99, "Brute_Force_SSH": 0.98}
+
+from pyspark.ml.classification import DecisionTreeClassificationModel, RandomForestClassificationModel
+from pyspark.ml.feature import StringIndexerModel, VectorAssembler
+from pyspark.ml.evaluation import MulticlassClassificationEvaluator as MCE, BinaryClassificationEvaluator as BCE
+from xgboost.spark import SparkXGBClassifierModel
+
+spark, CORES = start_spark()
+GPU = shutil.which("nvidia-smi") is not None and subprocess.run(["nvidia-smi"], capture_output=True).returncode == 0
+tests = {name: load_split(spark, name).cache() for name in TEST_SETS}   # first time these splits are read
+kept = pd.read_csv(f"{BASE}/reports/feature_report.csv").query("status == 'kept'")["column"].tolist()
+
+def features_for(run):
+    """The exact feature list each run was trained on (same rules as 04_models)."""
+    base = list(DOMAIN42) if run.startswith("domain42") else list(kept)
+    return [c for c in base if c not in WIN] if run.endswith("_nowin") else base
+
+LOADERS = {"dt": DecisionTreeClassificationModel, "rf": RandomForestClassificationModel, "xgb": SparkXGBClassifierModel}
+
+def evaluate(pred, labels, binary):
+    """Per-class precision/recall/F1, macro- and weighted-F1, Benign FPR; ROC-AUC and PR-AUC for binary; confusion counts."""
+    pred = pred.select("y", "prediction", *(["probability"] if binary else [])).cache()
+    ev = MCE(labelCol="y", predictionCol="prediction")
+    m = {}
+    for i, l in enumerate(labels):
+        for name, metric in [("precision", "precisionByLabel"), ("recall", "recallByLabel"), ("f1", "fMeasureByLabel")]:
+            m[f"{name}_{l}"] = ev.evaluate(pred, {ev.metricName: metric, ev.metricLabel: float(i)})
+    m["macro_f1"] = float(np.mean([m[f"f1_{l}"] for l in labels]))
+    m["weighted_f1"] = ev.evaluate(pred, {ev.metricName: "f1"})   # MLlib "f1" is weighted by class size
+    m["accuracy"] = ev.evaluate(pred, {ev.metricName: "accuracy"})
+    m["min_recall"] = min(m[f"recall_{l}"] for l in labels)
+    m["min_recall_class"] = min(labels, key=lambda l: m[f"recall_{l}"])
+    m["benign_fpr"] = 1 - m[f"recall_{labels[0]}"]               # class 0 is Benign in both tasks
+    if binary:                                                   # PR-AUC is the honest score on the 89/11 test set
+        b = BCE(labelCol="y", rawPredictionCol="probability")
+        m["roc_auc"] = b.evaluate(pred, {b.metricName: "areaUnderROC"})
+        m["pr_auc"] = b.evaluate(pred, {b.metricName: "areaUnderPR"})
+    cm = pred.groupBy("y", "prediction").count().toPandas()
+    pred.unpersist()
+    return m, cm
+
+rows, cms = [], []
+for run in RUNS:
+    feats = features_for(run)
+    assembler = VectorAssembler(inputCols=feats, outputCol="features")
+    for task in TASKS:
+        out = f"{BASE}/models/{run}/{task}"
+        if task == "binary":
+            labels = ["Benign", "Attack"]
+            add_y = lambda d: d.withColumn("y", F.col("is_attack").cast("double"))
+        else:
+            indexer = StringIndexerModel.load(f"{out}/label_indexer")   # same label order as in training
+            labels = list(indexer.labels)
+            add_y = indexer.transform
+        assert labels[0] == "Benign"
+        for name, loader in LOADERS.items():
+            if not os.path.exists(f"{out}/{name}"):
+                continue                                               # e.g. no DT/XGB for the _nowin runs
+            model = loader.load(f"{out}/{name}")
+            if name == "xgb" and not GPU:
+                model.set(model.getParam("device"), "cpu")             # trained on GPU; predict on CPU
+            for test in TEST_SETS:
+                t0 = time.time()
+                data = assembler.transform(add_y(tests[test])).select("features", "y")
+                m, cm = evaluate(model.transform(data), labels, task == "binary")
+                rows.append({"run": run, "task": task, "model": name, "test_set": test, "n_features": len(feats),
+                             "n_rows": int(cm["count"].sum()), "seconds": round(time.time() - t0, 1), **m})
+                names = dict(enumerate(labels))
+                cms.append(cm.assign(true=cm["y"].astype(int).map(names), pred=cm["prediction"].astype(int).map(names),
+                                     run=run, task=task, model=name, test_set=test)
+                             [["run", "task", "model", "test_set", "true", "pred", "count"]])
+                print(f"{run:15s} {task:6s} {name:3s} {test:13s} macro-F1 {m['macro_f1']:.4f}  "
+                      f"Benign FPR {m['benign_fpr']:.4f}  min recall {m['min_recall']:.4f} ({m['min_recall_class']})")
+
+results = pd.DataFrame(rows)
+results.to_csv(f"{BASE}/reports/test_results.csv", index=False)
+pd.concat(cms).to_csv(f"{BASE}/reports/confusion_matrices.csv", index=False)
+
+# Main comparison: macro-F1 and Benign FPR per feature set and model, for each task and test set
+for task in TASKS:
+    for col in ["macro_f1", "benign_fpr"]:
+        t = results[results.task == task].pivot_table(index=["run"], columns=["test_set", "model"], values=col).reindex(RUNS)
+        print(f"\n{task} - {col}"); display(t.round(4))
+display(results[results.task == "binary"].pivot_table(index="run", columns=["test_set", "model"], values="pr_auc").reindex(RUNS).round(4))
+
+def plot_cm(run, task, model, test):
+    """Row-normalised confusion matrix: each row shows where the flows of one true class went."""
+    c = pd.read_csv(f"{BASE}/reports/confusion_matrices.csv").query(
+        "run == @run and task == @task and model == @model and test_set == @test")
+    order = list(c.groupby("true")["count"].sum().sort_values(ascending=False).index)
+    mat = c.pivot_table(index="true", columns="pred", values="count", fill_value=0).reindex(index=order, columns=order, fill_value=0)
+    norm = mat.div(mat.sum(axis=1), axis=0)
+    plt.figure(figsize=(8, 7) if task == "multi" else (4, 3.5))
+    plt.imshow(norm, cmap="Blues", vmin=0, vmax=1)
+    plt.xticks(range(len(order)), order, rotation=60, ha="right"); plt.yticks(range(len(order)), order)
+    for i in range(len(order)):
+        for j in range(len(order)):
+            if norm.iloc[i, j] >= 0.005:
+                plt.text(j, i, f"{norm.iloc[i, j]:.2f}", ha="center", va="center", fontsize=7,
+                         color="white" if norm.iloc[i, j] > 0.5 else "black")
+    plt.xlabel("predicted"); plt.ylabel("true"); plt.title(f"{run} / {task} / {model} / {test}")
+    plt.tight_layout(); plt.savefig(f"{BASE}/reports/cm_{run}_{task}_{model}_{test}.png", dpi=150); plt.show()
+
+# Best model of each feature set (by test_balanced macro-F1), shown on test_natural
+for task in TASKS:
+    for run in ["domain42", "data"]:
+        r = results.query("task == @task and run == @run and test_set == 'test_balanced'")
+        best = r.loc[r.macro_f1.idxmax(), "model"]
+        plot_cm(run, task, best, "test_natural")
+
+# Per-class F1 of the best multi-class model per feature set (test_balanced) next to the paper
+best = (results.query("task == 'multi' and test_set == 'test_balanced'")
+               .sort_values("macro_f1", ascending=False).groupby("run").head(1).set_index("run").reindex(RUNS))
+paper = pd.DataFrame({"paper (Shafi 2025)": PAPER_F1})
+ours = pd.DataFrame({f"{run} ({best.loc[run, 'model']})": {l: best.loc[run, f"f1_{l}"] for l in PAPER_F1} for run in RUNS})
+comparison = paper.join(ours).round(3)
+comparison.to_csv(f"{BASE}/reports/paper_comparison.csv")
+comparison
+```
+
+**توضیح:** این تنها جایی است که `test_balanced` و `test_natural` خوانده می‌شوند. هر مدل ذخیره‌شده با همان لیست ستون‌ها و همان ترتیب label که در آموزش داشت بارگذاری می‌شود (`features_for` و `label_indexer`). معیارها برای هر کلاس جدا حساب می‌شوند، چون macro-F1 و FPR مهم‌ترین اعداد گزارش‌اند. PR-AUC فقط برای binary است و روی `test_natural`، که حمله کم است، از ROC-AUC صادقانه‌تر است. در آخر confusion matrix بهترین مدل هر مجموعه ویژگی و مقایسه F1 هر کلاس با جدول ۶ مقاله ذخیره می‌شود.
 
 ### فهرست تغییرات نسبت به کد اصلی
+
+ردیف‌های ۱۲ دسامبر (بازنویسی نوت‌بوک‌ها) و بعد از آن:
 
 | تغییر | دلیل |
 |---|---|
@@ -704,92 +850,148 @@ pd.concat(pairs).to_csv(f"{BASE}/reports/ambiguity_pairs.csv", index=False)
 | در `best_of`، tuple `best` به سه متغیر با نام روشن تبدیل شد؛ `run` به `fit_and_score` تغییر نام داد | خوانایی؛ منطق انتخاب یکسان است |
 | نام متغیرها: `smp` به `sample`، `left2` به `candidates`، `rep` به `report`، `asm` به `assembler` | خوانایی |
 | `print`های میانی (مثلاً `rank.head(30)` و `stats.show()`) حذف شدند | فقط نمایشی بودند؛ همه نتایج در CSV ذخیره می‌شوند |
+| `DROP_WIN=True` حالا هر دو ستون `fwd_init_win_bytes` و `bwd_init_win_bytes` را حذف می‌کند (۱۵ دسامبر) | مجموعه data-driven هر دو را دارد. در domain42 فقط `fwd_init_win_bytes` هست، پس نتایج Round 1 عوض نمی‌شوند (اجرای دوباره همان اعداد را داد) |
+| در `04b`، مجموعه‌های `data_kept` و `data_kept_nowin` اضافه شدند، فقط اگر `feature_report.csv` وجود داشته باشد | چک ابهام برای مجموعه Round 2 هم لازم بود |
+| نوت‌بوک جدید `05_evaluate` (فاز ۷) | قبلاً نوت‌بوک ارزیابی وجود نداشت. یک حلقه همه مدل‌های ذخیره‌شده را روی هر دو test ارزیابی می‌کند؛ لیست ستون‌ها با همان قانون `04_models` ساخته می‌شود (`features_for`) تا با آموزش یکی باشد |
+| در این سند، سرتیترها از «Step» به «Phase» تغییر کردند و بخش‌ها به ترتیب اجرا مرتب شدند (Round 1، بررسی ابهام، 4b، Round 2، فاز ۷) | فقط خوانایی؛ کد نوت‌بوک‌ها عوض نشده است |
+| بخش «Round 2» فقط سلول تنظیمات است، نه کد جدید | Round 2 همان نوت‌بوک Round 1 است؛ کپی کردن کد یعنی دو نسخه که ممکن است از هم جدا شوند |
 
-### فهرست باگ‌ها و نشت احتمالی داده (اصلاح نشده‌اند)
+### فهرست باگ‌ها و نشت احتمالی داده (اصلاح بی‌صدا انجام نشده)
 
-1. **باگ، سلول Diagnostic در `04_models_*`:**
-   - از `xgb.transform` استفاده می‌کند. وقتی `MODELS` شامل `"xgb"` نباشد، `NameError` می‌دهد (در اجرای RF-only همین اتفاق افتاد).
-   - در multi-class، `prediction` (شماره کلاس) را با `is_attack` (۰/۱) مقایسه می‌کند. این مقایسه معنی ندارد.
-   - روی نتایج ذخیره‌شده اثری ندارد.
-2. **باگ، `SQRT_WEIGHTS` در نام اجرا نیست:**
-   - `RUN` فقط از `FEATURE_SET` و `DROP_WIN` ساخته می‌شود.
-   - اگر با `SQRT_WEIGHTS=True` اجرا شود، مدل روی همان مسیر `OUT` مدل قبلی ذخیره می‌شود.
-   - در CSV، `drop_duplicates(["model", "params"], keep="last")` ردیف وزن عادی را با ردیف وزن جذری جایگزین می‌کند، چون params یکی است.
-   - نتیجه: نتایج قبلی بی‌صدا پاک می‌شوند. هنوز اجرا نشده، پس داده‌ای از دست نرفته است.
-   - **اصلاح شد (۱۲ دسامبر):** `_sqrtw` به نام اجرا اضافه شد، پس اجرای وزن جذری فایل و پوشه جدا دارد (مثلاً `val_results_domain42_nowin_sqrtw_multi.csv`). نام اجراهای قبلی تغییری نکرده است.
-3. **نشت احتمالی، باید بررسی شود:**
-   - روی همه ۳۱۶ ویژگی هیچ ردیف مبهمی نیست، ولی روی ۴۲ ویژگی نیمی از HOIC، SSH و Bot مبهم‌اند.
-   - اگر ستونی که این ردیف‌ها را جدا می‌کند به زمان ضبط یا شناسه وابسته باشد (نه به رفتار حمله)، نتایج Round 2 و «همه ویژگی‌ها» بیش از حد خوب خواهند بود.
-   - [نامشخص – باید بررسی شود] کدام ستون‌ها این ردیف‌ها را جدا می‌کنند.
-4. **ریسک ارزیابی، بررسی نشده:**
-   - حذف تکراری روی همه ۳۱۸ ستون انجام شد. پس روی زیرمجموعه ۴۲ ویژگی، ردیف‌های یکسان در train و val/test زیادند.
-   - این نشت به معنی دقیق نیست (ردیف‌ها در ستون‌های دیگر فرق دارند)، ولی ممکن است عدد کلاس‌های تکراری مثل FTP و LOIC را بالا نشان دهد.
-   - [نامشخص – باید بررسی شود] سهم این ردیف‌ها در `test_balanced`.
-5. **جزئی:** EDA و چک sentinel روی کل داده (شامل ردیف‌های بعدی test) انجام شد. هیچ پارامتری که مدل یاد بگیرد از آن ساخته نشد (فقط تصمیم حذف `protocol` و انتخاب `-1e9`)، پس اثرش بسیار کم است. در گزارش یک خط کافی است.
-6. **جزئی، `03_features`:** در فیلتر همبستگی، ستونی که در یک جفت «نگه داشته» شده ممکن است در جفت بعدی حذف شود. در آن صورت ستونی که به‌خاطرش حذف شده بود هم دیگر نماینده‌ای ندارد. اثرش [نامشخص – باید بررسی شود] بعد از اجرا.
-7. **ناهماهنگی مستندات (باگ نیست):**
-   - `PROJECT_PLAN.md` برای XGBoost binary `scale_pos_weight` و برای تنظیم `TrainValidationSplit` را می‌گوید. کد `weight_col` و یک حلقه دستی روی `val` دارد که همان ایده است.
+**اصلاح‌شده با اطلاع شما (تاریخچه):**
+1. سلول Diagnostic در `04_models_*` (خطای `NameError` و مقایسه بی‌معنی در multi) حذف شد؛ روی نتایج ذخیره‌شده اثری نداشت.
+2. `SQRT_WEIGHTS` در نام اجرا نبود و می‌توانست نتایج قبلی را بازنویسی کند؛ `_sqrtw` اضافه شد (هیچ‌وقت با `True` اجرا نشده بود).
+3. کپی `!cp -r` به Drive در `02_clean` فایل‌های قدیمی Spark را نگه می‌داشت و در اجرای دوباره ردیف‌ها دو برابر می‌شدند؛ با `rmtree` + `copytree` جایگزین شد. چک شد: پوشه `split=train` در Drive همان ۲۰۰ فایل محلی را دارد.
+
+**باز، بررسی نشده:**
+4. **ردیف‌های یکسان بین train و test روی ۵۸ ستون:** حذف تکراری روی همه ۳۱۸ ستون انجام شد. دو flow که در ستون‌های دیگر فرق دارند ولی روی ۵۸ ستون یکسان‌اند، ممکن است یکی در `train` و دیگری در `test` باشد. این نشت به معنی دقیق نیست (ردیف‌ها واقعاً دو flow جدا هستند)، ولی کلاس‌های تکراری را راحت‌تر نشان می‌دهد. [نامشخص – باید بررسی شود] سهم ردیف‌های `test_balanced` و `test_natural` که روی ۵۸ ستون عیناً در `train` هستند.
+5. **اثر محیط آزمایشگاه (نه نشت به معنی دقیق):** ستون‌های window (رتبه ۷ و ۱۱) و header bytes (بین مهم‌ترین‌ها) ممکن است به سیستم‌عامل ماشین‌های آزمایشگاه وابسته باشند. شناسه، IP، port یا timestamp در ۵۸ ستون نیست؛ `duration` و `handshake_duration` طول flow هستند، نه زمان ضبط. بدون window، binary RF روی `test_natural` از 0.9961 به 0.9666 و FPR از 0.17٪ به 1.6٪ می‌رسد. [نامشخص – باید بررسی شود] وابستگی header bytes به سیستم‌عامل.
+6. **جزئی، EDA روی کل داده:** EDA و چک sentinel روی کل داده (شامل ردیف‌هایی که بعداً test شدند) انجام شد. هیچ پارامتری که مدل یاد بگیرد از آن ساخته نشد (فقط حذف `protocol` و انتخاب `-1e9`)، پس اثرش بسیار کم است. در گزارش یک خط کافی است.
+7. **جزئی، فیلتر همبستگی در `03_features`:** ستونی که در یک جفت «نگه داشته» شده ممکن است در جفت بعدی حذف شود؛ مثلاً زوج `idle_max` و `idle_mean`. در آن صورت ستونی که به‌خاطرش حذف شده بود نماینده‌ای ندارد. اثر روی نتیجه: [نامشخص – باید بررسی شود]؛ با نتایج Round 2 احتمالاً کم است.
+8. **مقایسه با مقاله:** `paper_comparison.csv` نمره ما روی `test_balanced` را با جدول ۶ مقاله مقایسه می‌کند که test دیگری دارد. باگ نیست، ولی باید در گزارش «تقریبی» نوشته شود.
+9. **ناهماهنگی مستندات (باگ نیست):**
+   - `PROJECT_PLAN.md` برای XGBoost binary `scale_pos_weight` و برای تنظیم `TrainValidationSplit` را می‌گوید؛ کد `weight_col` و یک حلقه دستی روی `val` دارد که همان ایده است.
    - متن یافته‌های `01_eda` هنوز ادغام حملات وب در `Web_Attack` را پیشنهاد می‌کند، در حالی که بعداً حذف شدند.
+
+**چک‌شده و سالم:** فاز 4b فقط `train` را می‌خواند؛ `04_models` فقط `train` و `val`؛ class weight فقط از `train`؛ `test_natural` قبل از ساخت مجموعه کاری جدا شد، پس با `train` هم‌پوشانی ندارد؛ ستون‌های شناسه قبل از هر کاری حذف شدند.
 
 ---
 
-## بخش ۳: نقشه راه به‌روز
+## بخش ۳: نقشه راه باقی‌مانده
 
-### جدول فازها (برنامه‌ریزی از ۲۹ دسامبر به عقب)
+### جدول فازها
 
-| فاز | وضعیت | خروجی | مسئول | تاریخ هدف |
+| فاز | وضعیت | خروجی | مسئول | تاریخ |
 |---|---|---|---|---|
-| 0: آماده‌سازی محیط | انجام شده | Colab + Spark 4.0، repo در GitHub | Iman | ۲۸ نوامبر |
-| 1: دریافت داده | انجام شده | دانلود از Hugging Face و چک ۴۸,۱۸۲,۷۸۲ ردیف | Iman | ۲۸ نوامبر |
-| 2: EDA | انجام شده | `01_eda.ipynb`، ۴ CSV، ۸ نمودار | Taha (اجرای اول: Iman) | ۲ دسامبر |
-| 3: پاک‌سازی | انجام شده | `processed/clean` (۴۴.۳M ردیف، ۳۱۸ ستون) | Iman | ۹ دسامبر |
+| 0: آماده‌سازی محیط | انجام شده | Colab + Spark 4.0، repo در GitHub، پوشه مشترک Drive | Iman | ۲۸ نوامبر |
+| 1: دریافت داده | انجام شده | دانلود از Hugging Face و چک 48,182,782 ردیف | Iman | ۲۸ نوامبر |
+| 2: EDA | انجام شده | `01_eda.ipynb`، ۴ CSV، ۸ نمودار | Both (اجرای اول: Iman) | ۲ دسامبر |
+| 3: پاک‌سازی | انجام شده | `processed/clean` (44.3M ردیف، ۳۱۸ ستون)، `cleaning_summary.csv` | Iman | ۹ دسامبر |
 | 5: تقسیم و عدم توازن | انجام شده | `processed/splits`، `split_summary.csv` | Iman | ۹ دسامبر |
-| 4a: ویژگی حوزه‌ای | انجام شده | ۴۲ ویژگی، سند 4a | Taha | ۱۰ دسامبر |
+| 4a: ویژگی حوزه‌ای | انجام شده | ۴۲ ویژگی، `features_domain42.csv`، سند 4a | Taha | ۱۰ دسامبر |
 | 6، Round 1 | انجام شده | `val_results_domain42*`، مدل‌ها در Drive | Both | ۱۲ دسامبر |
-| بررسی سقف (ابهام) | انجام شده | `ambiguity_*.csv` | Iman | ۱۲ دسامبر |
-| 4b: ویژگی data-driven | در حال انجام (کد آماده، اجرا نشده) | `feature_report.csv`، ۲ نمودار | Taha | ۱۶ دسامبر |
-| 6، Round 2 + «همه ویژگی‌ها» | باقی‌مانده | `val_results_data*`، `val_results_all*` | Both (Iman: binary، Taha: multi) | ۲۰ دسامبر |
-| 7: ارزیابی و مقایسه | باقی‌مانده | نوت‌بوک ارزیابی، جدول مقایسه، confusion matrix، PR-AUC | Iman | ۲۳ دسامبر |
-| 8: تفسیر | باقی‌مانده | قوانین DT، نمودار importance | Taha | ۲۳ دسامبر |
-| توقف کد (code freeze) | باقی‌مانده | repo تمیز و قابل اجرا | Both | ۲۴ دسامبر |
-| 9: گزارش | باقی‌مانده | گزارش نهایی | Both | ۲۷ دسامبر |
-| 9: اسلاید و تمرین ارائه | باقی‌مانده | اسلایدها، یک تمرین کامل | Both | ۲۸ دسامبر |
+| بررسی سقف (ابهام) | انجام شده | `ambiguity_by_class.csv`، `ambiguity_pairs.csv` | Iman | ۱۲ دسامبر |
+| اجرای دوباره همه فازها با نوت‌بوک‌های جدید | انجام شده | همان اعداد قبلی | Iman | ۱۵ دسامبر |
+| 4b: ویژگی data-driven | انجام شده | `feature_report.csv` (۵۸ ستون)، ۲ نمودار | Taha (اجرا: Iman) | ۱۵ دسامبر |
+| 6، Round 2 | انجام شده | `val_results_data*` | Iman | ۱۶ دسامبر |
+| 7: ارزیابی و مقایسه | انجام شده | `test_results.csv`، `confusion_matrices.csv`، `paper_comparison.csv`، `cm_*.png` | Iman | ۱۶ دسامبر |
+| 8: تفسیر (قوانین DT، importance، ربط ویژگی به حمله) | باقی‌مانده | نوت‌بوک تفسیر، قوانین If-Then، نمودار importance مدل‌های data-driven | Taha | ۲۳ دسامبر |
+| بررسی اثر آزمایشگاه (header bytes و window) و ردیف‌های یکسان بین train و test روی ۵۸ ستون | باقی‌مانده | یک جدول کوتاه برای گزارش | Iman | ۲۰ دسامبر |
+| آزمایش «همه ویژگی‌ها» (اختیاری) | باقی‌مانده | `val_results_all*` | Iman | فقط اگر تا ۲۰ دسامبر وقت ماند |
+| توقف کد (code freeze) | باقی‌مانده | repo تمیز، README، خروجی نوت‌بوک‌ها ذخیره‌شده | Both | ۲۴ دسامبر |
+| گزارش | باقی‌مانده | گزارش نهایی | Both | ۲۵ تا ۲۶ دسامبر |
+| اسلاید | باقی‌مانده | اسلایدهای ارائه | Both | ۲۷ دسامبر |
+| تمرین ارائه | باقی‌مانده | یک تمرین کامل با زمان‌گیری | Both | ۲۸ دسامبر |
 | تحویل و ارائه | باقی‌مانده | ارسال نهایی | Both | ۲۹ دسامبر |
+
+### برنامه روزهای باقی‌مانده (از ۲۹ دسامبر به عقب)
+
+| تاریخ | کار | مسئول | چرا این ترتیب |
+|---|---|---|---|
+| ۲۹ دسامبر (سه‌شنبه) | تحویل و ارائه | Both | ددلاین |
+| ۲۸ دسامبر | یک تمرین کامل ارائه با زمان‌گیری؛ تمرین جواب سؤال‌های پایین؛ آخرین اصلاح اسلاید | Both | بعد از تمرین معمولاً چند اسلاید باید عوض شود؛ یک روز فاصله لازم است |
+| ۲۷ دسامبر | اسلایدها از روی گزارش | Both | اسلاید خلاصه گزارش است، پس بعد از گزارش ساخته می‌شود |
+| ۲۵ تا ۲۶ دسامبر | نوشتن گزارش: روش، نتایج (جدول پایین)، تفسیر، محدودیت‌ها | Both | همه عددها تا ۲۴ دسامبر قفل شده‌اند |
+| ۲۴ دسامبر | code freeze: README، ذخیره خروجی نوت‌بوک‌ها در GitHub، چک اینکه همه CSVها و نمودارها در `reports/` و `figures/` هستند | Both | بعد از این روز هیچ عددی عوض نمی‌شود |
+| ۲۱ تا ۲۳ دسامبر | فاز ۸: قوانین DT (`toDebugString` به If-Then)، نمودار importance برای RF و XGBoost data-driven، ربط ویژگی‌های مهم به رفتار هر حمله | Taha | تفسیر به مدل‌های نهایی نیاز دارد که حالا آماده‌اند |
+| ۱۷ تا ۲۰ دسامبر | بررسی اثر آزمایشگاه و ردیف‌های یکسان بین split‌ها روی ۵۸ ستون؛ شروع فاز ۸؛ در صورت وقت، آزمایش «همه ویژگی‌ها» | Iman، Taha | اگر این بررسی مشکلی نشان دهد، هنوز برای اصلاح وقت هست |
 
 ### خروجی‌های نهایی (آنچه تحویل می‌دهیم)
 
-1. **مدل‌های آموزش‌دیده** در Drive (`models/<run>/<task>/`): DT، RF و XGBoost برای binary و multi، روی سه مجموعه ویژگی (domain42، data-driven، all)، به‌همراه `label_indexer`.
-2. **جدول مقایسه مجموعه ویژگی‌ها:** domain42 در برابر data-driven در برابر all. برای هر مدل: macro-F1، کمترین Recall، Benign FPR، زمان آموزش و تعداد ویژگی.
-3. **معیارهای هر مدل** روی `test_balanced` و `test_natural`: Precision، Recall و F1 هر کلاس، macro-F1، weighted-F1، FPR، و برای binary ROC-AUC و PR-AUC.
-4. **Confusion matrix** (نرمال‌شده در هر سطر) برای بهترین مدل binary و بهترین مدل multi.
-5. **نمودارهای feature importance:** RF و XGBoost، `feature_importance.png` و `feature_attack_heatmap.png`.
-6. **نتیجه آزمایش ابهام** و آزمایش `fwd_init_win_bytes`.
-7. **مقایسه F1 هر کلاس با جدول ۶ مقاله.**
-8. **گزارش نهایی** و **اسلایدهای ارائه**.
-9. **repo تمیز در GitHub** (`IMMAN99/ml-nids`) با README و نوت‌بوک‌های قابل اجرا.
+1. **مدل‌های آموزش‌دیده** در Drive (`models/<run>/<task>/{dt,rf,xgb}` و `label_indexer`): domain42 و data (هر سه مدل)، domain42_nowin و data_nowin (RF).
+2. **CSVهای نتایج:** `reports/val_results_*.csv` (انتخاب مدل) و `reports/test_results.csv` (ارزیابی نهایی).
+3. **Confusion matrixها:** `reports/confusion_matrices.csv` و `figures/cm_{domain42,data}_{binary,multi}_xgb_test_natural.png`.
+4. **مقایسه domain و data-driven:** جدول نتایج پایین، به‌همراه `ambiguity_by_class.csv` که علت فرق را نشان می‌دهد.
+5. **مقایسه با مقاله:** `reports/paper_comparison.csv` (F1 هر کلاس در برابر جدول ۶).
+6. **نمودارهای feature importance:** `figures/feature_importance.png`، `figures/feature_attack_heatmap.png`، و نمودارهای فاز ۸.
+7. **قوانین DT:** خروجی فاز ۸ (قوانین Round 1 الان به‌صورت `dt_rules_*.txt` در Drive هستند).
+8. **گزارش نهایی.**
+9. **اسلایدهای ارائه.**
+10. **repo GitHub** (`IMMAN99/ml-nids`): نوت‌بوک‌ها، `reports/`، `figures/`، `docs/`، `PROJECT_PLAN.md`، README.
 
-### جدول نتایج مورد انتظار
+### جدول نتایج برای گزارش
 
-برای هر ترکیب مدل × مجموعه ویژگی، روی هر دو مجموعه test:
+همه اعداد از `reports/test_results.csv` (فاز ۷). FPR = Benign FPR، یعنی سهم flowهای عادی که حمله اعلام شدند. PR-AUC فقط برای binary محاسبه شده است.
 
-| مدل | مجموعه ویژگی | Precision هر کلاس | Recall هر کلاس | F1 هر کلاس | macro-F1 | FPR (Benign) | PR-AUC |
-|---|---|---|---|---|---|---|---|
-| Decision Tree | domain42 / data-driven / all | ✓ | ✓ | ✓ | ✓ | ✓ | binary: ✓ |
-| Random Forest | domain42 / data-driven / all | ✓ | ✓ | ✓ | ✓ | ✓ | binary: ✓ |
-| XGBoost | domain42 / data-driven / all | ✓ | ✓ | ✓ | ✓ | ✓ | binary: ✓ |
+| مدل | مجموعه ویژگی | کار | macro-F1 (balanced / natural) | FPR (balanced / natural) | PR-AUC (balanced / natural) |
+|---|---|---|---|---|---|
+| Decision Tree | domain42 (42) | binary | 0.9577 / 0.8514 | 8.71% / 8.71% | 0.9915 / 0.9468 |
+| Random Forest | domain42 (42) | binary | 0.9576 / 0.8513 | 8.71% / 8.72% | 0.9914 / 0.9466 |
+| XGBoost | domain42 (42) | binary | 0.9577 / 0.8514 | 8.70% / 8.71% | 0.9915 / 0.9446 |
+| Random Forest | domain42_nowin (41) | binary | 0.9560 / 0.8502 | 8.75% / 8.75% | 0.9911 / 0.9452 |
+| Decision Tree | data-driven (58) | binary | 0.9996 / 0.9992 | 0.03% / 0.03% | 0.9999 / 0.9996 |
+| Random Forest | data-driven (58) | binary | 0.9987 / 0.9961 | 0.17% / 0.17% | 0.9999 / 0.9997 |
+| **XGBoost** | **data-driven (58)** | binary | **0.9997 / 0.9991** | **0.03% / 0.04%** | **1.0000 / 1.0000** |
+| Random Forest | data_nowin (56) | binary | 0.9918 / 0.9666 | 1.61% / 1.60% | 0.9990 / 0.9855 |
+| Decision Tree | domain42 (42) | multi | 0.8404 / 0.7436 | 9.56% / 9.57% | — |
+| Random Forest | domain42 (42) | multi | 0.8372 / 0.7420 | 9.68% / 9.69% | — |
+| XGBoost | domain42 (42) | multi | 0.8437 / 0.7442 | 9.45% / 9.47% | — |
+| Random Forest | domain42_nowin (41) | multi | 0.8219 / 0.6412 | 10.49% / 10.47% | — |
+| Decision Tree | data-driven (58) | multi | 0.9861 / 0.9174 | 0.20% / 0.20% | — |
+| Random Forest | data-driven (58) | multi | 0.9676 / 0.8971 | 1.01% / 0.98% | — |
+| **XGBoost** | **data-driven (58)** | multi | **0.9989 / 0.9756** | **0.04% / 0.05%** | **—** |
+| Random Forest | data_nowin (56) | multi | 0.9683 / 0.8602 | 2.60% / 2.62% | — |
 
-- PR-AUC در برنامه فقط برای binary آمده است. برای multi-class (one-vs-rest) [نامشخص – باید بررسی شود] که محاسبه شود یا نه.
-- برای «all»، مدل‌ها هنوز آموزش داده نشده‌اند. زمان اجرای XGBoost روی ۳۱۶ ستون [نامشخص – باید بررسی شود].
+- multi-class: PR-AUC محاسبه نشده است (`05_evaluate` فقط برای binary آن را حساب می‌کند).
+- برای `_nowin` فقط RF آموزش داده شد، پس DT و XGBoost در این دو مجموعه نیستند.
 
-**چرا Recall و FPR از همه مهم‌ترند:**
-- **Recall هر کلاس حمله:** یعنی چند درصد از حمله‌ها واقعاً پیدا می‌شوند. حمله‌ای که دیده نشود (False Negative) یعنی نفوذ موفق بدون هشدار، و این گران‌ترین خطا در امنیت است. «کمترین Recall» نشان می‌دهد ضعیف‌ترین نقطه سیستم کجاست؛ در Round 1 این نقطه HOIC و SSH با حدود ۰.۵ بود.
-- **FPR:** یعنی چند درصد ترافیک عادی اشتباهی حمله اعلام می‌شود. در شبکه واقعی حدود ۸۹٪ ترافیک عادی است، پس حتی FPR برابر ۹٪ یعنی هزاران هشدار کاذب در ساعت. تیم امنیت در این حالت هشدارها را نادیده می‌گیرد (alert fatigue). برای همین FPR روی `test_natural` اندازه‌گیری می‌شود، که توزیع واقعی دارد.
-- **macro-F1:** خلاصه همه کلاس‌ها با وزن برابر است. accuracy در داده نامتوازن گمراه‌کننده است: مدلی که همه چیز را Benign بگوید روی `test_natural` حدود ۸۹٪ accuracy می‌گیرد.
+### ۵ سؤال احتمالی استاد
+
+**۱. چرا 0.9997 بیش‌برازش (overfitting) نیست؟**
+- `test` تا فاز ۷ خوانده نشد و انتخاب مدل و ویژگی فقط با `train` و `val` انجام شد.
+- عدد `val` (0.9997) با `test_balanced` (0.9997) و `test_natural` (0.9991) یکی است. مدل بیش‌برازش‌شده روی داده جدید افت می‌کند.
+- ردیف‌های تکراری کامل قبل از تقسیم حذف شدند، پس هیچ ردیفی هم در train و هم در test نیست.
+- چک ابهام نشان می‌دهد این ۵۸ ستون کلاس‌ها را واقعاً از هم جدا می‌کنند.
+- **محدودیتی که باید گفت:** همه داده از یک آزمایشگاه است. نتیجه بیش‌برازش به این داده نیست، ولی تعمیم به شبکه دیگر ثابت نشده (سؤال ۵).
+
+**۲. چرا ۴ کلاس را حذف کردید؟**
+- Brute_Force_Web، Brute_Force_XSS، SQL_Injection و Infiltration جمعاً ۸۷۹ ردیف از ۴۸ میلیون بودند. با این تعداد نه آموزش قابل اعتماد است و نه ارزیابی (test آن‌ها چند ده ردیف می‌شد).
+- مقاله مرجع (Shafi et al. 2025) هم همین کار را کرده، پس مقایسه با جدول ۶ ممکن است.
+- ادغام آن‌ها در یک کلاس `Web_Attack` حمله‌هایی با رفتار متفاوت را یکی می‌کرد.
+- در گزارش می‌گوییم این حمله‌ها پوشش داده نمی‌شوند.
+
+**۳. چرا ویژگی‌های حوزه‌ای شکست خوردند؟**
+- مشکل از مدل نبود: هر سه مدل با هر تنظیمی به همان سقف رسیدند.
+- با ۴۲ ستون، ۱۶.۵٪ ردیف‌های `train` دقیقاً مثل ردیفی از کلاس دیگرند (نیمی از HOIC، SSH و Bot). مدل این‌ها را فقط می‌تواند حدس بزند.
+- روی همه ۳۱۶ ستون و روی ۵۸ ستون data-driven هیچ ردیف مبهمی نیست. پس اطلاعات لازم در داده بود، ولی در آن ۴۲ ستون نبود.
+- نتیجه قابل گزارش: دانش حوزه برای توضیح خوب است، ولی باید با چک داده تأیید شود.
+
+**۴. چرا macro-F1 و چرا دو test set؟**
+- مدلی که همه چیز را Benign بگوید روی `test_natural` حدود ۸۹٪ accuracy می‌گیرد. macro-F1 به همه کلاس‌ها وزن برابر می‌دهد و این را لو می‌دهد.
+- `test_balanced` با train هم‌توزیع است و مقایسه مدل‌ها را منصفانه می‌کند.
+- `test_natural` توزیع واقعی دارد و FPR و PR-AUC واقعی را نشان می‌دهد. مثال: Slowloris روی `test_balanced` خوب است، ولی روی `test_natural` Precision آن 0.63 می‌شود.
+
+**۵. آیا ستون‌های window و header bytes «تقلب» آزمایشگاهی نیستند؟**
+- این سؤال باز است و باید صادقانه گفت.
+- `fwd_init_win_bytes` و `bwd_init_win_bytes` (رتبه ۷ و ۱۱) معمولاً به سیستم‌عامل ماشین بستگی دارند؛ در آزمایشگاه ماشین‌های مهاجم و قربانی ثابت‌اند.
+- آزمایش کردیم: بدون این دو ستون، RF روی binary به 0.9918 (balanced) و 0.9666 (natural) و FPR 1.6٪ می‌رسد. هنوز خیلی بهتر از Round 1 (0.9576، FPR 8.7٪) است.
+- مهم‌ترین ستون‌ها بعد از حذف window، `max_header_bytes`، `handshake_duration` و `fwd_mode_header_bytes` هستند. اندازه header هم ممکن است به سیستم‌عامل وابسته باشد: [نامشخص – باید بررسی شود].
+- **نشت به معنی دقیق نیست** (شناسه یا زمان یا اطلاعات test نیست)، ولی تعمیم به شبکه دیگر را محدود می‌کند.
 
 ### سه ریسک اصلی تا ددلاین
 
 | ریسک | راه کاهش |
 |---|---|
-| ۱. فاز 4b دیر تمام شود یا ویژگی‌های جداکننده ردیف‌های مبهم را نداشته باشد؛ در این صورت Round 2 همان سقف Round 1 را می‌دهد | ۱۶ دسامبر ددلاین سخت است. در گزارش 4b چک شود سهم ردیف‌های مبهم با مجموعه جدید (با `04b`) نزدیک صفر است. اگر نبود، ستون‌های جداکننده دستی به مجموعه اضافه شوند |
-| ۲. ستون‌های جداکننده نشت داده باشند (وابسته به زمان یا شناسه)، و نتایج Round 2 و «all» غیرواقعی خوب شوند | قبل از Round 2، ۵ ستون مهم‌تر جداکننده بررسی شوند و توضیح داده شود که رفتار حمله را نشان می‌دهند یا محیط ضبط را. ستون مشکوک مثل `fwd_init_win_bytes` با و بدون آن گزارش شود |
-| ۳. کمبود زمان و منابع Colab (قطع session، تمام شدن compute unit، اجرای کند «all» با ۳۱۶ ستون) | هر مدل در همان سلول در Drive ذخیره می‌شود (این الان هم انجام می‌شود). اجرای «all» فقط با RF و XGBoost روی L4 و در شب انجام شود. ۲۴ دسامبر کد متوقف شود و ۲۵ تا ۲۸ دسامبر فقط گزارش و اسلاید |
+| ۱. استاد نتیجه 0.9997 را غیرواقعی بداند (اثر آزمایشگاه، ردیف‌های یکسان روی ۵۸ ستون بین train و test) | تا ۲۰ دسامبر: سهم ردیف‌های `test` که روی ۵۸ ستون عیناً در `train` هم هستند را بشماریم، و نتایج بدون window را کنار نتیجه اصلی در گزارش بگذاریم. محدودیت «یک آزمایشگاه» را خودمان در گزارش بگوییم |
+| ۲. فاز ۸ دیر تمام شود و گزارش بخش تفسیر نداشته باشد | ددلاین سخت ۲۳ دسامبر برای طاها. حداقل لازم: قوانین ۳ سطح اول DT و یک نمودار importance برای XGBoost data-driven. اگر تا ۲۲ دسامبر آماده نبود، Iman از `feature_report.csv` و `rf_importance_data_*` که آماده‌اند استفاده کند |
+| ۳. مشکل Colab (قطع session، نبود L4، تمام شدن compute unit) در اجرای فاز ۸ | فاز ۸ GPU لازم ندارد (DT و RF روی CPU High-RAM)؛ برای XGBoost از T4 High-RAM استفاده شود. همه مدل‌ها و نتایج الان در Drive و GitHub ذخیره‌اند، پس قطع شدن فقط همان سلول را تکرار می‌کند. بعد از ۲۴ دسامبر هیچ اجرای جدیدی نباشد |
