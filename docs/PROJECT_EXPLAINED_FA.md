@@ -656,6 +656,11 @@ ALL_FEATS = [c for c, t in train.dtypes if t in NUMERIC and c != "is_attack"]
 FEATURE_SETS = {"domain42": DOMAIN42,
                 "domain41_nowin": [c for c in DOMAIN42 if c != "fwd_init_win_bytes"],
                 "all": ALL_FEATS}
+report_path = f"{BASE}/reports/feature_report.csv"   # Phase 4b output; checked once it exists
+if os.path.exists(report_path):
+    kept = pd.read_csv(report_path).query("status == 'kept'")["column"].tolist()
+    FEATURE_SETS["data_kept"] = kept
+    FEATURE_SETS["data_kept_nowin"] = [c for c in kept if c not in ("fwd_init_win_bytes", "bwd_init_win_bytes")]
 class_totals = train.groupBy("label").count().withColumnRenamed("count", "total")
 
 summary, pairs = [], []
