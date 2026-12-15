@@ -271,6 +271,8 @@ df = (df.drop(*IDS)
 - [x] Frozen list → `reports/features_domain42.csv` (`fwd_init_win_bytes` flagged as a lab artifact)
 
 **Phase 4b: data-driven selection (`notebooks/03_features.ipynb`, CPU High-RAM)**
+
+**Run Dec 15** (with the full re-run of Phases 0–5 and Round 1, all results identical to the first run): 316 columns → **58 kept** (8 data + domain, 32 data only, 18 domain with low importance), 258 dropped. 16 of the domain 42 dropped (11 low importance, 5 correlated). `fwd_init_win_bytes` ranks 7th. Output: `reports/feature_report.csv`, `figures/feature_importance.png`, `figures/feature_attack_heatmap.png`. Still to do: write-down, and re-run `04b` with the kept list.
 - [ ] Variance filter: drop constant columns (`stddev == 0`)
 - [ ] Correlation filter on a stratified sample (~20k rows per class, sentinel `-1e9` treated as missing): for each pair with |r| > 0.95, drop one (a domain feature is kept over a non-domain one)
 - [ ] Rank the remaining features with Random Forest `featureImportances` (10 classes), cross-checked with an ANOVA F-test
