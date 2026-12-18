@@ -9,7 +9,8 @@
 | **Instructor** | Dr. Reza Ravanmehr |
 | **Teaching Assistant** | Ms. Mina Mashayekhi |
 | **Team** | Iman Nazer Masouleh, Taha Afshari |
-| **Final deadline** | Tuesday, December 29, 2026 |
+| **Presentation** | Tuesday, December 22, 2026 (moved from Dec 29; changed Dec 18) |
+| **Final deadline (report)** | Tuesday, December 29, 2026 (not yet confirmed whether the report is also due Dec 22) |
 
 ## 1. Abstract
 
@@ -148,13 +149,13 @@ models/*
 
 > Week numbering: W1 = Nov 22–28, 2026. Status as of Dec 8 is marked with [x]. Dates revised on Dec 8 (Phase 3 started 5 days late).
 
-> **Scope for the Dec 29 deadline**
+> **Scope for the Dec 22 presentation**
 > - Tuning: `TrainValidationSplit` only, ≤ 6 parameter combinations per model. No `CrossValidator`.
 > - MLlib `GBTClassifier` baseline: dropped.
 > - Experiment B (domain 42 vs. data-driven vs. all features): keep. Experiment A (`dst_port`): only if time allows.
 > - Feature selection runs on the train split (~2.5M rows), not the full data.
 > - Each owner writes their report section the same week they finish the phase.
-> - Code freeze Dec 24: after that, only fixes, no new experiments.
+> - Code freeze Dec 19 (end of day): after that, only fixes, no new experiments.
 
 ### Phase 0: Setup
 **Goal:** a working, reproducible Colab + Spark environment and a shared workspace.
@@ -391,7 +392,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 - Paper Table 6: data-driven XGB per-class F1 is at or above the paper for all 10 classes on test_balanced; domain 42 is below for Bot, Slowloris, HOIC and SSH.
 ### Phase 8: Interpretation
 **Goal:** explain why the models make their decisions.
-**Owner:** Taha | **Weeks:** W5 (alongside Phase 7), done by **Dec 24**
+**Owner:** Taha | started Dec 18, done by **Dec 19**
 
 - [ ] Export the Decision Tree rules (`toDebugString`) and turn the top branches into readable If-Then rules
 - [ ] Feature importance plots for RF and XGBoost; compare them with the Phase 4 ranking
@@ -402,7 +403,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 
 ### Phase 9: Final Report, Presentation and Repo Cleanup
 **Goal:** submit a complete, reproducible project.
-**Owner:** Both | **Weeks:** written during W3–W5, final work Dec 25–28
+**Owner:** Both | slides and report draft Dec 20, rehearsal Dec 21, presentation **Dec 22**; report finished Dec 23–28 if it is still due Dec 29
 
 - [ ] Each owner writes their report section in the same week they finish the phase
 - [ ] Final report sections:
@@ -418,7 +419,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
   - limitations
   - future work
 - [ ] Slides (12–15) built from the `figures/` charts; one backup slide set with notebook screenshots
-- [ ] Rehearse twice (Dec 27–28); split speaking time evenly; prepare answers to likely questions (accuracy, leakage, sampling validity, single-node Spark)
+- [ ] Rehearse twice (Dec 21); split speaking time evenly; prepare answers to likely questions (accuracy, leakage, sampling validity, single-node Spark)
 - [ ] Repo cleanup:
   - `README.md` with run order
   - notebooks committed with outputs
@@ -438,12 +439,16 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 | W2 | Nov 29–Dec 5 | EDA re-run on complete data, findings written | — | EDA done ✅ (cleaning slipped) |
 | W3 | Dec 6–12 | Dec 8: switch to Hugging Face, free Drive. Phase 3 cleaning + Phase 5 splits **done Dec 9** ✅; write report: Data + Cleaning | Phase 4 code on 1% dev sample, then on `train` | **Dec 10: cleaned dataset; Dec 12: splits** (both done Dec 9) |
 | W4 | Dec 13–20 | Round 1 binary on domain 42 (by Dec 15), then Round 2 binary on data-driven set | Round 1 multi-class on domain 42 (by Dec 15); Phase 4b `03_features.ipynb` (by **Dec 16**); Round 2 multi-class | **Dec 10: domain 42 frozen ✅; Dec 15: Round 1; Dec 16: data-driven set; Dec 20: all models saved** |
-| W5 | Dec 21–24 | Phase 7 evaluation, comparison table, Experiment B | Phase 8 rules + importance plots; write report: Features, Interpretation | **Dec 24: code freeze** |
-| — | Dec 25–26 | Report: Results + Conclusion | Slides 1–15 from `figures/` | Full drafts |
-| — | Dec 27–28 | Review Taha's sections, repo cleanup, tag `v1.0` | Review Iman's sections | Rehearse twice |
-| — | **Dec 29** | — | — | **Submit + present** |
+| W4 | Dec 16 | Phase 7 evaluation of all 16 models ✅ | — | Test results ✅ |
+| W5 | Fri Dec 18 | Add domain50 (50-feature set) to the notebooks; ambiguity check | Phase 8: DT rules, importance plots | Option B or C decided (`domain50` proposal doc) |
+| W5 | Sat Dec 19 | domain50 train + evaluate if the check passes; train/test overlap count | Finish Phase 8 | **Code freeze** |
+| W5 | Sun Dec 20 | Report draft: methods + results | Slides 12–15 from `figures/` | Full drafts |
+| W5 | Mon Dec 21 | Review slides; rehearse twice | Review report; rehearse twice | Slides final + backup set |
+| — | **Tue Dec 22** | — | — | **Presentation** |
+| — | Dec 23–28 | Finish report, repo cleanup, tag `v1.0` | Finish report sections | Only if the report is still due Dec 29 |
+| — | Dec 29 | — | — | Report submission (to confirm) |
 
-**Critical path:** cleaning (Dec 10) → splits (Dec 12) → Round 1 models on domain 42 (Dec 15) → data-driven feature set (Dec 16) → Round 2 models (Dec 20) → evaluation (Dec 24). A delay in any of these moves every later date.
+**Critical path:** cleaning (Dec 10) → splits (Dec 12) → Round 1 models on domain 42 (Dec 15) → data-driven feature set (Dec 16) → Round 2 models (done Dec 16) → evaluation (done Dec 16) → code freeze (Dec 19) → slides (Dec 20) → presentation (Dec 22). A delay in any of these moves every later date.
 
 ---
 
