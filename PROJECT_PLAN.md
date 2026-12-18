@@ -9,8 +9,7 @@
 | **Instructor** | Dr. Reza Ravanmehr |
 | **Teaching Assistant** | Ms. Mina Mashayekhi |
 | **Team** | Iman Nazer Masouleh, Taha Afshari |
-| **Presentation** | Tuesday, December 22, 2026 (moved from Dec 29; changed Dec 18) |
-| **Final deadline (report)** | Tuesday, December 29, 2026 (not yet confirmed whether the report is also due Dec 22) |
+| **Final deadline** | Tuesday, December 22, 2026: report, repo and presentation (moved from Dec 29 on Dec 18) |
 
 ## 1. Abstract
 
@@ -149,7 +148,7 @@ models/*
 
 > Week numbering: W1 = Nov 22–28, 2026. Status as of Dec 8 is marked with [x]. Dates revised on Dec 8 (Phase 3 started 5 days late).
 
-> **Scope for the Dec 22 presentation**
+> **Scope for the Dec 22 deadline**
 > - Tuning: `TrainValidationSplit` only, ≤ 6 parameter combinations per model. No `CrossValidator`.
 > - MLlib `GBTClassifier` baseline: dropped.
 > - Experiment B (domain 42 vs. data-driven vs. all features): keep. Experiment A (`dst_port`): only if time allows.
@@ -403,7 +402,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 
 ### Phase 9: Final Report, Presentation and Repo Cleanup
 **Goal:** submit a complete, reproducible project.
-**Owner:** Both | slides and report draft Dec 20, rehearsal Dec 21, presentation **Dec 22**; report finished Dec 23–28 if it is still due Dec 29
+**Owner:** Both | report draft Dec 20, report final + slides + rehearsal Dec 21, submit and present **Dec 22**
 
 - [ ] Each owner writes their report section in the same week they finish the phase
 - [ ] Final report sections:
@@ -442,13 +441,11 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 | W4 | Dec 16 | Phase 7 evaluation of all 16 models ✅ | — | Test results ✅ |
 | W5 | Fri Dec 18 | Add domain50 (50-feature set) to the notebooks; ambiguity check | Phase 8: DT rules, importance plots | Option B or C decided (`domain50` proposal doc) |
 | W5 | Sat Dec 19 | domain50 train + evaluate if the check passes; train/test overlap count | Finish Phase 8 | **Code freeze** |
-| W5 | Sun Dec 20 | Report draft: methods + results | Slides 12–15 from `figures/` | Full drafts |
-| W5 | Mon Dec 21 | Review slides; rehearse twice | Review report; rehearse twice | Slides final + backup set |
-| — | **Tue Dec 22** | — | — | **Presentation** |
-| — | Dec 23–28 | Finish report, repo cleanup, tag `v1.0` | Finish report sections | Only if the report is still due Dec 29 |
-| — | Dec 29 | — | — | Report submission (to confirm) |
+| W5 | Sun Dec 20 | Report: data, cleaning, splits, models, results, limitations | Report: features, interpretation; start slides | Full report draft |
+| W5 | Mon Dec 21 | Final report edit (PDF); README, tag `v1.0`; review slides | Slides 12–15 + backup set; review report | Report final; rehearse twice |
+| — | **Tue Dec 22** | — | — | **Submit report + repo, present** |
 
-**Critical path:** cleaning (Dec 10) → splits (Dec 12) → Round 1 models on domain 42 (Dec 15) → data-driven feature set (Dec 16) → Round 2 models (done Dec 16) → evaluation (done Dec 16) → code freeze (Dec 19) → slides (Dec 20) → presentation (Dec 22). A delay in any of these moves every later date.
+**Critical path:** cleaning (Dec 10) → splits (Dec 12) → Round 1 models on domain 42 (Dec 15) → data-driven feature set (Dec 16) → Round 2 models (done Dec 16) → evaluation (done Dec 16) → code freeze (Dec 19) → report draft (Dec 20) → report + slides final (Dec 21) → submit and present (Dec 22). A delay in any of these moves every later date.
 
 ---
 
