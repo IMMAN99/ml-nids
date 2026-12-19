@@ -776,7 +776,7 @@ SQRT_WEIGHTS = False
 
 ```python
 # === Phase 7: Final evaluation on both test sets (notebook 05_evaluate; L4 runtime) ===
-RUNS = ["domain42", "domain42_nowin", "data", "data_nowin"]   # Round 1 and Round 2, with and without window columns
+RUNS = ["domain42", "domain42_nowin", "data", "data_nowin", "domain50", "domain50_timefix"]   # all rounds; _timefix = timestamp leak fixed
 TASKS = ["binary", "multi"]
 TEST_SETS = ["test_balanced", "test_natural"]   # balanced like train; natural = real 89/11 mix (real false-alarm rate)
 WIN = ("fwd_init_win_bytes", "bwd_init_win_bytes")
@@ -796,8 +796,8 @@ kept = pd.read_csv(f"{BASE}/reports/feature_report.csv").query("status == 'kept'
 
 def features_for(run):
     """The exact feature list each run was trained on (same rules as 04_models)."""
-    base = list(DOMAIN42) if run.startswith("domain42") else list(kept)
-    return [c for c in base if c not in WIN] if run.endswith("_nowin") else base
+    base = list(DOMAIN50) if run.startswith("domain50") else list(DOMAIN42) if run.startswith("domain42") else list(kept)
+    return [c for c in base if c not in WIN] if "_nowin" in run else base
 
 LOADERS = {"dt": DecisionTreeClassificationModel, "rf": RandomForestClassificationModel, "xgb": SparkXGBClassifierModel}
 
@@ -845,7 +845,8 @@ for run in RUNS:
                 model.set(model.getParam("device"), "cpu")             # trained on GPU; predict on CPU
             for test in TEST_SETS:
                 t0 = time.time()
-                data = assembler.transform(add_y(tests[test])).select("features", "y")
+                test_df = fix_time_columns(tests[test], time_columns()) if run.endswith("_timefix") else tests[test]
+                data = assembler.transform(add_y(test_df)).select("features", "y")
                 m, cm = evaluate(model.transform(data), labels, task == "binary")
                 rows.append({"run": run, "task": task, "model": name, "test_set": test, "n_features": len(feats),
                              "n_rows": int(cm["count"].sum()), "seconds": round(time.time() - t0, 1), **m})
@@ -887,7 +888,7 @@ def plot_cm(run, task, model, test):
 
 # Best model of each feature set (by test_balanced macro-F1), shown on test_natural
 for task in TASKS:
-    for run in ["domain42", "data"]:
+    for run in ["domain42", "domain50", "domain50_timefix"]:
         r = results.query("task == @task and run == @run and test_set == 'test_balanced'")
         best = r.loc[r.macro_f1.idxmax(), "model"]
         plot_cm(run, task, best, "test_natural")
