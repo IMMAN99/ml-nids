@@ -550,3 +550,17 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 6. NTLFlowLyzer (feature extractor): https://github.com/ahlashkari/NTLFlowLyzer
 7. Apache Spark MLlib Guide: https://spark.apache.org/docs/latest/ml-guide.html
 8. XGBoost PySpark estimator documentation: https://xgboost.readthedocs.io/en/stable/tutorials/spark_estimator.html
+
+---
+
+## v2: leak-safe re-run (started Dec 20)
+
+Why: Phase 8 found Unix dates (Feb 14 – Mar 2, 2018) inside 21 time-gap columns; which rows are broken depends on the class (capture day = source file), so the columns leak the label. The `-1e9` fix still leaks (the marker flags the broken rows). Prompt: `docs/V2_PROMPT.md`. Notebooks: `notebooks_v2/` (built by `notebooks_v2/build_v2.py`); outputs only in Drive `v2/`; v1 files are read, never written.
+
+| Phase | Notebook | Runtime | Status |
+|---|---|---|---|
+| 0 | `v2_00_leak_audit` (raw data: dates/negatives per class and day, shift check, verdicts) | CPU High-RAM | ready |
+| 1 | `v2_01_features_and_gate` (v2_domain = domain50 minus DROP; leak gate; ambiguity; overlap) | CPU High-RAM | ready |
+| 2 | `v2_02_train` (DT, RF, XGBoost; binary then multi) | L4 | ready |
+| 3 | `v2_03_evaluate` (both test sets; v1 vs v2 table) | L4 | ready |
+| 4 | `v2_04_interpretation` (importance, DT rules, errors) | any | ready |

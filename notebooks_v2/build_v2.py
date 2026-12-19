@@ -1,0 +1,272 @@
+"""Build the v2 (leak-safe) notebooks from the v1 code in docs/PROJECT_EXPLAINED_FA.md plus the v2 cells below.
+Run from the repo root: python notebooks_v2/build_v2.py  (needs notebooks_v2/_shared/eval_nb.py and p8.py for the shared code)."""
+import json, re
+
+doc = open("docs/PROJECT_EXPLAINED_FA.md").read()
+B = re.findall(r"```python\n(.*?)```", doc, re.S)
+assert len(B) == 11
+
+
+def split(block, markers):
+    cells, cur = [], []
+    for line in block.rstrip("\n").split("\n"):
+        if cur and any(line.startswith(m) for m in markers) and any(l.strip() for l in cur):
+            cells.append("\n".join(cur).rstrip()); cur = []
+        cur.append(line)
+    cells.append("\n".join(cur).rstrip())
+    return [c for c in cells if c.strip()]
+
+
+def md(s): return {"cell_type": "markdown", "metadata": {}, "source": s}
+def code(s):
+    s = re.sub(r"^# === (?:Step|Phase) [^\n]*===\n", "", s)
+    return {"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": s}
+
+
+def save(name, cells):
+    badge = md(f'<a href="https://colab.research.google.com/github/IMMAN99/ml-nids/blob/main/notebooks_v2/{name}.ipynb" target="_parent">'
+               '<img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/></a>')
+    nb = {"cells": [badge] + cells,
+          "metadata": {"colab": {"provenance": [], "machine_shape": "hm", "include_colab_link": True},
+                       "kernelspec": {"display_name": "Python 3", "name": "python3"}, "language_info": {"name": "python"}},
+          "nbformat": 4, "nbformat_minor": 0}
+    json.dump(nb, open(f"notebooks_v2/{name}.ipynb", "w"), indent=1)
+
+
+V2_SETUP = '''# v2: all outputs go to a separate Drive folder; v1 files are only read, never written
+V2 = f"{BASE}/v2"
+for sub in ["reports", "models", "figures"]:
+    os.makedirs(f"{V2}/{sub}", exist_ok=True)'''
+SETUP = [md("## Shared setup\nSame setup as v1 (install, Drive, Spark, helpers, domain feature lists), plus the `v2/` output folder."),
+         code(B[0]), code(V2_SETUP)]
+to_v2 = lambda s: s.replace("{BASE}/reports/", "{V2}/reports/").replace("{BASE}/models", "{V2}/models").replace("{BASE}/figures", "{V2}/figures")
+
+# ---------------- v2_00_leak_audit ----------------
+AUDIT_LOAD = '''# Raw data, before any cleaning: keep timestamp to know the capture day of each row
+SMALL_CLASSES = ["Brute_Force_Web", "Brute_Force_XSS", "SQL_Injection", "Infiltration"]   # excluded as in v1
+ID_COLS = ["flow_id", "timestamp", "src_ip", "dst_ip", "src_port", "dst_port"]
+raw.select("timestamp").show(3, truncate=False)                     # check the timestamp format
+ts = F.col("timestamp").cast("timestamp")
+base = (raw.filter(~F.col("label").isin(SMALL_CLASSES))
+           .withColumn("day", F.date_format(ts, "yyyy-MM-dd"))
+           .withColumn("ts_unix", F.unix_timestamp(ts).cast("double")))
+text_cols = [c for c, t in base.dtypes if t == "string" and c not in ID_COLS + ["protocol", "label", "day"]]
+base = base.select(*[F.expr(f"try_cast(`{c}` as double)").alias(c) if c in text_cols else F.col(c) for c in base.columns])
+NUM = ("double", "float", "bigint", "int", "smallint", "tinyint")
+FEAT_COLS = [c for c, t in base.dtypes if t in NUM and c not in ID_COLS + ["ts_unix"]]
+print(len(FEAT_COLS), "numeric feature columns;", "rows without a day:", base.filter(F.col("day").isNull()).count())'''
+
+AUDIT_COUNT = '''# One pass: per class and day, count values in the Unix-time range and impossible negatives
+def is_date(c):   # 1.4e9-1.6e9 s = 2014-2020; 1.4e12-1.6e12 = the same in milliseconds
+    return ((F.col(c) >= 1.4e9) & (F.col(c) <= 1.6e9)) | ((F.col(c) >= 1.4e12) & (F.col(c) <= 1.6e12))
+NONNEG_WORDS = ["count", "duration", "rate", "IAT", "percentage", "total", "win_bytes", "bulk"]
+def must_be_nonneg(c):   # counts, durations, rates and time gaps cannot be negative; *_delta_* columns can
+    return any(w in c for w in NONNEG_WORDS) and "delta" not in c
+
+aggs = [F.count("*").alias("rows"),
+        F.sum(F.greatest(*[is_date(c).cast("int") for c in FEAT_COLS])).alias("date__ANY")]
+for c in FEAT_COLS:
+    aggs.append(F.sum(is_date(c).cast("int")).alias(f"date__{c}"))
+    if must_be_nonneg(c):
+        aggs.append(F.sum((F.col(c) < 0).cast("int")).alias(f"neg__{c}"))
+by = base.groupBy("label", "day").agg(*aggs).toPandas()
+by.to_csv(f"{V2}/reports/audit_by_class_day.csv", index=False)
+print(by.shape)'''
+
+AUDIT_SUMMARY = '''# Per column: overall bad rate, rate per class, spread between classes
+long = by.melt(id_vars=["label", "day", "rows"], var_name="key", value_name="bad")
+long[["kind", "column"]] = long["key"].str.split("__", n=1, expand=True)
+per_class = long.groupby(["kind", "column", "label"])[["bad", "rows"]].sum()
+per_class["rate"] = per_class["bad"] / per_class["rows"]
+wide = per_class["rate"].unstack("label").fillna(0)
+overall = long.groupby(["kind", "column"])[["bad", "rows"]].sum()
+wide.insert(0, "bad_rate_overall", overall["bad"] / overall["rows"])
+wide.insert(1, "class_spread", wide.drop(columns="bad_rate_overall").max(axis=1) - wide.drop(columns="bad_rate_overall").min(axis=1))
+flagged = wide[wide["bad_rate_overall"] > 0]
+print(len(flagged), "column/kind pairs with bad values")
+flagged.round(4).sort_values("bad_rate_overall", ascending=False).head(40)'''
+
+AUDIT_SHIFT = '''# Shift check: does a date value equal the row's own capture time (within 1 day)? Then the column holds the timestamp.
+date_cols = [c for (k, c) in flagged.index if k == "date" and c != "ANY"]
+agg2 = []
+for c in date_cols:
+    near = (F.abs(F.col(c) - F.col("ts_unix")) < 86400) | (F.abs(F.col(c) / 1000 - F.col("ts_unix")) < 86400)
+    agg2 += [F.sum(is_date(c).cast("int")).alias(f"bad__{c}"), F.sum((is_date(c) & near).cast("int")).alias(f"near__{c}")]
+s = base.agg(*agg2).first().asDict() if agg2 else {}
+shift = pd.Series({c: s[f"near__{c}"] / s[f"bad__{c}"] for c in date_cols if s[f"bad__{c}"]}, name="shift_match")
+shift.round(4).sort_values(ascending=False)'''
+
+AUDIT_VERDICT = '''# Verdict per column. DROP: holds dates (corruption, always), or bad values whose class rates differ by > 1 point.
+rep = flagged.reset_index()
+rep["shift_match"] = rep["column"].map(shift).fillna(0)
+rep["verdict"] = np.where((rep["kind"] == "date") | (rep["class_spread"] > 0.01), "DROP", "KEEP")
+rep = rep[rep["column"] != "ANY"].sort_values(["verdict", "bad_rate_overall"], ascending=[True, False])
+rep.round(5).to_csv(f"{V2}/reports/audit_report.csv", index=False)
+DROP = sorted(set(rep.loc[rep["verdict"] == "DROP", "column"]))
+print(len(DROP), "columns to DROP:", DROP)
+print("domain50 columns hit:", [c for c in DOMAIN50 if c in DROP])
+rep[["kind", "column", "bad_rate_overall", "class_spread", "shift_match", "verdict"]].round(4)'''
+
+AUDIT_DAY = '''# Per capture day: share of rows with a date in any column. If the share jumps between days (or source files)
+# for the same class, the broken columns come from how each day's file was written, not from the traffic.
+day = by.groupby(["day", "label"])[["date__ANY", "rows"]].sum()
+day["share"] = (day["date__ANY"] / day["rows"]).round(4)
+day.reset_index().pivot_table(index="day", columns="label", values="share")'''
+
+save("v2_00_leak_audit", [
+    md("# v2 Phase 0: Leak audit on the raw data\nWhy: Phase 8 found Unix dates inside time-gap (IAT) columns. Before any cleaning, check **every** column for impossible values, per class and per capture day, and decide which columns must be dropped.\n\nRuntime: CPU High-RAM (one pass over 48M rows). Outputs in Drive `v2/reports/`: `audit_by_class_day.csv`, `audit_report.csv`."),
+    *SETUP,
+    md("## Download and verify (same row-count check as v1)"), *[code(c) for c in split(B[1], ["spark, CORES"])],
+    md("## Keep the capture day, turn text columns into numbers"), code(AUDIT_LOAD),
+    md("## Count bad values per class and day"), code(AUDIT_COUNT),
+    md("## Summary per column"), code(AUDIT_SUMMARY),
+    md("## Shift check"), code(AUDIT_SHIFT),
+    md("## Per-day check"), code(AUDIT_DAY),
+    md("## Verdicts\nRule: a column with dates is always DROP (corruption; the dataset has no raw packets, so the column cannot be recomputed). Any other bad value whose rate differs between classes by more than 1 percentage point is also DROP. A fill value or marker is never used for these columns: the marker itself would tell the model which source file a row came from."),
+    code(AUDIT_VERDICT),
+])
+
+# ---------------- v2_01_features_and_gate ----------------
+F_LOAD = '''# v2 feature set: domain50 minus every column the audit marked DROP. Rows are unchanged, so the v1 splits are reused.
+audit = pd.read_csv(f"{V2}/reports/audit_report.csv")
+DROP = sorted(set(audit.loc[audit["verdict"] == "DROP", "column"]))
+V2_DOMAIN = [c for c in DOMAIN50 if c not in DROP]
+print(len(DROP), "columns dropped; removed from domain50:", [c for c in DOMAIN50 if c in DROP])
+print(len(V2_DOMAIN), "columns in v2_domain")
+pd.DataFrame({"column": V2_DOMAIN}).to_csv(f"{V2}/reports/feature_set_v2_domain.csv", index=False)
+spark, CORES = start_spark()
+train = load_split(spark, "train").cache()
+print(train.count(), "train rows")   # v1: 2,200,939'''
+
+F_GATE = '''# Leak gate: inside each class, can the v2_domain columns predict the "broken row" flag (a date in any DROP column)?
+# Pass: accuracy <= majority share + 2 points. Classes where all or no rows are broken are skipped (nothing to predict).
+from pyspark.ml.feature import VectorAssembler
+from pyspark.ml.classification import DecisionTreeClassifier
+date_cols = [c for c in DROP if c in train.columns]
+broken = F.greatest(*[(((F.col(c) >= 1.4e9) & (F.col(c) <= 1.6e9)) | ((F.col(c) >= 1.4e12) & (F.col(c) <= 1.6e12))).cast("int")
+                      for c in date_cols]).cast("double")
+assembler = VectorAssembler(inputCols=V2_DOMAIN, outputCol="features")
+rows = []
+for lab in sorted(r["label"] for r in train.select("label").distinct().collect()):
+    d = train.filter(F.col("label") == lab).withColumn("broken", broken)
+    n, share = d.count(), d.agg(F.avg("broken")).first()[0]
+    row = {"label": lab, "rows": n, "broken_share": round(share, 4), "majority_share": round(max(share, 1 - share), 4)}
+    if share in (0.0, 1.0):
+        rows.append({**row, "accuracy": None, "pass": None}); continue
+    d = assembler.transform(d.sample(fraction=min(1.0, 200000 / n), seed=42)).select("features", "broken")
+    fit_part, check_part = d.randomSplit([0.7, 0.3], seed=42)
+    tree = DecisionTreeClassifier(labelCol="broken", maxDepth=10, seed=42).fit(fit_part)
+    acc = tree.transform(check_part).select(F.avg((F.col("prediction") == F.col("broken")).cast("int"))).first()[0]
+    top = pd.Series(tree.featureImportances.toArray(), index=V2_DOMAIN).sort_values(ascending=False).head(3)
+    rows.append({**row, "accuracy": round(acc, 4), "pass": acc <= max(share, 1 - share) + 0.02,
+                 "top_columns": ", ".join(f"{k} ({v:.2f})" for k, v in top.items())})
+gate = pd.DataFrame(rows)
+gate.to_csv(f"{V2}/reports/leak_gate.csv", index=False)
+GATE_PASSED = bool(gate["pass"].dropna().all())
+print("LEAK GATE:", "PASSED" if GATE_PASSED else "FAILED  (stop: do not train; report the top_columns)")
+gate'''
+
+F_AMB = '''# Ambiguity: train rows whose v2_domain values also appear with another label (ceiling on recall)
+hashed = train.withColumn("h", F.xxhash64(*V2_DOMAIN))
+groups = hashed.groupBy("h").agg(F.collect_set("label").alias("labels")).filter(F.size("labels") > 1)
+amb = (hashed.join(groups, "h").groupBy("label").count()
+             .join(train.groupBy("label").count().withColumnRenamed("count", "total"), "label", "right").fillna(0)
+             .withColumn("share", F.round(F.col("count") / F.col("total"), 4)).toPandas())
+amb.to_csv(f"{V2}/reports/ambiguity_v2_domain.csv", index=False)
+print("ambiguous train rows:", int(amb["count"].sum()), "of", int(amb["total"].sum()))
+amb.sort_values("share", ascending=False)'''
+
+F_OVERLAP = '''# Overlap: test rows whose exact v2_domain values also appear in train
+train_h = train.select(F.xxhash64(*V2_DOMAIN).alias("h")).distinct()
+ov = []
+for name in ["test_balanced", "test_natural"]:
+    t = load_split(spark, name)
+    seen = t.select(F.xxhash64(*V2_DOMAIN).alias("h")).join(train_h, "h", "left_semi").count()
+    ov.append({"test_set": name, "rows": t.count(), "seen_in_train": seen})
+ov = pd.DataFrame(ov); ov["share"] = (ov["seen_in_train"] / ov["rows"]).round(4)
+ov.to_csv(f"{V2}/reports/overlap_v2_domain.csv", index=False)
+ov'''
+
+save("v2_01_features_and_gate", [
+    md("# v2 Phase 1: Feature set, leak gate, ambiguity\n1. `v2_domain` = domain50 minus every column the audit marked DROP. No re-cleaning is needed: v1 cleaning only filled missing values, so rows and the four splits are unchanged.\n2. **Leak gate:** if the remaining columns can still tell the broken rows apart inside a class, they still carry the source-file artifact, and training must stop.\n3. Ambiguity and train/test overlap on `v2_domain`.\n\nRuntime: CPU High-RAM. Needs `v2/reports/audit_report.csv` from v2_00."),
+    *SETUP,
+    md("## Feature set and train split"), code(F_LOAD),
+    md("## Leak gate"), code(F_GATE),
+    md("## Ambiguity check"), code(F_AMB),
+    md("## Train/test overlap"), code(F_OVERLAP),
+])
+
+# ---------------- v2_02_train ----------------
+mo = split(B[6], ["spark, CORES", "# 7a", "# 7b", "# 7c", "# 7d", "if \"rf\" in MODELS", "if \"xgb\" in MODELS", "# 7e"])
+T_SETTINGS = '''TASK = "binary"                # "binary" first, then "multi"
+MODELS = ["dt", "rf", "xgb"]   # CPU runtime: ["dt", "rf"]; L4 GPU: all three
+SQRT_WEIGHTS = False
+FIX_TIME = False               # v2 drops the broken columns instead (no fill value, no marker)
+assert pd.read_csv(f"{V2}/reports/leak_gate.csv")["pass"].dropna().all(), "leak gate failed: do not train"'''
+T_FEATS = '''# 7a: v2 feature list (from v2_01) and output paths
+FEATS = pd.read_csv(f"{V2}/reports/feature_set_v2_domain.csv")["column"].tolist()
+assert not [c for c in FEATS if c not in train.columns]
+RUN = "v2_domain"
+OUT = f"{V2}/models/{RUN}/{TASK}"'''
+save("v2_02_train", [
+    md("# v2 Phase 2: Train DT, RF, XGBoost on `v2_domain`\nSame code as v1 `04_models` (train only for weights, model chosen by macro-F1 on `val`), with the v2 feature list and outputs in `v2/`. Run binary first, then set `TASK = \"multi\"` and run again. Runtime: L4."),
+    *SETUP,
+    md("## Settings"), code(T_SETTINGS),
+    md("## Load train and val"), code(mo[1]),
+    md("## Features"), code(T_FEATS),
+    md("## Label and class weights"), code(to_v2(mo[3])),
+    md("## Evaluation on val"), code(to_v2(mo[4])),
+    md("## Decision Tree"), code(to_v2(mo[5])),
+    md("## Random Forest"), code(to_v2(mo[6])),
+    md("## XGBoost"), code(to_v2(mo[7])),
+    md("## Save results"), code(to_v2(mo[8])),
+])
+
+# ---------------- v2_03_evaluate ----------------
+ns = {"md": md, "code": code, "save": lambda *a: None}
+exec(open("notebooks_v2/_shared/eval_nb.py").read().split("EV_CELLS = [")[0], ns)
+EV = ns["EV"]
+ev_settings = re.sub(r"RUNS = \[[^\]]*\][^\n]*", 'RUNS = ["v2_domain"]', EV["settings"])
+ev_load = re.sub(r"def features_for\(run\):.*?\n\n", 'def features_for(run):\n    """v2 feature list from v2_01."""\n    return pd.read_csv(f"{V2}/reports/feature_set_v2_domain.csv")["column"].tolist()\n\n', EV["load"], flags=re.S)
+ev_load = ev_load.replace('kept = pd.read_csv(f"{BASE}/reports/feature_report.csv").query("status == \'kept\'")["column"].tolist()\n', "")
+ev_run = to_v2(EV["run"].replace('                test_df = fix_time_columns(tests[test], time_columns()) if run.endswith("_timefix") else tests[test]\n', "                test_df = tests[test]\n"))
+ev_cm = to_v2(EV["cm"].replace('["domain42", "domain50", "domain46"]', '["v2_domain"]'))
+COMPARE = '''# v1 vs v2: best model per feature set and task (XGBoost was best in every v1 run)
+v1 = pd.read_csv(f"{BASE}/reports/test_results.csv").query("run in ['domain42', 'domain50']")
+both = pd.concat([v1.assign(version="v1"), results.assign(version="v2")])
+both = both[both["model"] == "xgb"]
+table = both.pivot_table(index=["task", "version", "run"], columns="test_set", values=["macro_f1", "benign_fpr"]).round(4)
+table.to_csv(f"{V2}/reports/v1_vs_v2.csv")
+f1_cols = [c for c in both.columns if c.startswith("f1_")]
+per_class = both.query("test_set == 'test_natural' and task == 'multi'").set_index(["version", "run"])[f1_cols].round(3).T
+per_class.to_csv(f"{V2}/reports/v1_vs_v2_per_class_multi.csv")
+display(table); display(per_class)'''
+save("v2_03_evaluate", [
+    md("# v2 Phase 3: Evaluate on both test sets, compare with v1\nSame metrics as v1 `05_evaluate`. Leaving whole capture days out is not used: most attacks were recorded on one day, so leaving out a day removes the class from training. Runtime: L4."),
+    *SETUP,
+    md("## Settings"), code(ev_settings),
+    md("## Load the test sets"), code(ev_load),
+    md("## Metrics"), code(EV["evaluate"]),
+    md("## Evaluate"), code(ev_run),
+    md("## Tables"), code(EV["tables"]),
+    md("## Confusion matrices (`test_natural`)"), code(ev_cm),
+    md("## Comparison with the paper (Table 6)"), code(to_v2(EV["paper"])),
+    md("## v1 vs v2"), code(COMPARE),
+])
+
+# ---------------- v2_04_interpretation ----------------
+ns = {}
+exec(open("notebooks_v2/_shared/p8.py").read(), ns)
+P8 = ns["P8"]
+p8_setup = (P8["setup"].replace('RUN = "domain50_timefix"   # main model (timestamp leak fixed)', 'RUN = "v2_domain"')
+            + '\nV2 = f"{BASE}/v2"')
+p8 = {k: to_v2(v) for k, v in P8.items() if k != "setup"}
+p8["errors"] = p8["errors"].replace('for run in ["domain50", RUN]:', "for run in [RUN]:")
+save("v2_04_interpretation", [
+    md("# v2 Phase 4: Interpretation\nRandom Forest importance, the first levels of the Decision Tree with column names, and the Benign flows the multi-class model calls attacks. Reads only saved files; no Spark. Runtime: any."),
+    code(p8_setup),
+    md("## Feature importance"), code(p8["importance"]),
+    md("## Decision Tree rules (top levels)"), code(p8["rules"]),
+    md("## Errors on real traffic"), code(p8["errors"]),
+])
+print("ok")
