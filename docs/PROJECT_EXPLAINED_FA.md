@@ -192,6 +192,10 @@ DOMAIN42 = ["active_mean", "avg_fwd_bulk_rate", "bwd_ack_flag_percentage_in_tota
             "std_fwd_packets_delta_len", "std_fwd_packets_delta_time", "std_fwd_payload_bytes_delta_len",
             "subflow_fwd_packets", "syn_flag_percentage_in_total"]
 assert len(DOMAIN42) == 42
+# Domain 50 (Dec 18): domain 42 + 8 columns aimed at the Round 1 collisions (Taha's 50-feature report)
+DOMAIN50 = DOMAIN42 + ["bwd_packets_IAT_mode", "fwd_mode_header_bytes", "max_header_bytes", "bwd_min_header_bytes",
+                       "bwd_packets_IAT_min", "bwd_mean_header_bytes", "bwd_init_win_bytes", "bwd_packets_IAT_max"]
+assert len(set(DOMAIN50)) == 50
 ```
 
 **توضیح:** این بخش بالای هر نوت‌بوک می‌آید. Spark را به اندازه همان runtime تنظیم می‌کند (CPU یا L4)، تا نه حافظه هدر برود و نه خطای کمبود حافظه بگیریم. `load_split` هر split را یک بار از Drive به دیسک محلی Colab کپی می‌کند، چون خواندن مستقیم از Drive کند است. لیست ۴۲ ویژگی فقط یک بار اینجا تعریف شده، تا همه نوت‌بوک‌ها دقیقاً یک لیست را استفاده کنند.
@@ -416,11 +420,11 @@ splits = spark.read.parquet("/content/splits")
 **توضیح:** اول ۵٪ از داده با توزیع واقعی برای `test_natural` جدا می‌شود. این مجموعه فقط در فاز ۷ استفاده می‌شود و نرخ هشدار کاذب واقعی را نشان می‌دهد. از بقیه، کلاس‌های بزرگ کم می‌شوند و بعد ۷۰/۱۵/۱۵ تقسیم می‌شوند. چون ردیف‌های تکراری قبلاً حذف شده‌اند، هیچ ردیفی هم در train و هم در test نیست. `seed` ثابت است، پس هر بار همان تقسیم ساخته می‌شود.
 
 ```python
-# === Phase 6: Modeling DT -> RF -> XGBoost, Round 1 settings shown (notebook 04_models) ===
-TASK = "multi"            # "binary" (Benign vs attack) or "multi" (10 classes)
-FEATURE_SET = "domain42"  # "domain42" (Round 1) or "data" (Round 2, from feature_report.csv)
-DROP_WIN = True           # True = without fwd_/bwd_init_win_bytes (possible lab artifacts)
-MODELS = ["rf"]           # CPU runtime: ["dt", "rf"]; L4 GPU: ["xgb"]
+# === Phase 6: Modeling DT -> RF -> XGBoost, Round 3 settings shown (notebook 04_models) ===
+TASK = "binary"           # "binary" (Benign vs attack) or "multi" (10 classes)
+FEATURE_SET = "domain50"  # "domain42" (Round 1), "data" (Round 2, from feature_report.csv) or "domain50" (Round 3)
+DROP_WIN = False          # True = without fwd_/bwd_init_win_bytes (possible lab artifacts); team decision Dec 19: always False from Round 3
+MODELS = ["dt", "rf", "xgb"]   # CPU runtime: ["dt", "rf"]; L4 GPU: all three
 SQRT_WEIGHTS = False      # True = square root of the class weights (softer)
 
 spark, CORES = start_spark()
@@ -430,6 +434,8 @@ train, val = load_split(spark, "train"), load_split(spark, "val")   # test sets 
 # 7a: feature list and output paths
 if FEATURE_SET == "domain42":
     FEATS = list(DOMAIN42)
+elif FEATURE_SET == "domain50":
+    FEATS = list(DOMAIN50)
 else:
     feature_report = pd.read_csv(f"{BASE}/reports/feature_report.csv")
     FEATS = feature_report.loc[feature_report["status"] == "kept", "column"].tolist()
@@ -553,6 +559,7 @@ train = load_split(spark, "train")
 NUMERIC = {"int", "bigint", "double", "float", "smallint", "tinyint", "boolean"}
 ALL_FEATS = [c for c, t in train.dtypes if t in NUMERIC and c != "is_attack"]
 FEATURE_SETS = {"domain42": DOMAIN42,
+                "domain50": DOMAIN50,
                 "domain41_nowin": [c for c in DOMAIN42 if c != "fwd_init_win_bytes"],
                 "all": ALL_FEATS}
 report_path = f"{BASE}/reports/feature_report.csv"   # Phase 4b output; checked once it exists
