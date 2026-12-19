@@ -222,6 +222,10 @@ assert len(DOMAIN42) == 42
 DOMAIN50 = DOMAIN42 + ["bwd_packets_IAT_mode", "fwd_mode_header_bytes", "max_header_bytes", "bwd_min_header_bytes",
                        "bwd_packets_IAT_min", "bwd_mean_header_bytes", "bwd_init_win_bytes", "bwd_packets_IAT_max"]
 assert len(set(DOMAIN50)) == 50
+# Domain 46 (Dec 20): domain 50 without the 4 IAT columns that hold capture timestamps in some source files (leak)
+LEAK_IAT = ["fwd_packets_IAT_max", "bwd_packets_IAT_max", "bwd_packets_IAT_min", "bwd_packets_IAT_mode"]
+DOMAIN46 = [c for c in DOMAIN50 if c not in LEAK_IAT]
+assert len(DOMAIN46) == 46
 ```
 
 **توضیح:** این بخش بالای هر نوت‌بوک می‌آید. Spark را به اندازه همان runtime تنظیم می‌کند (CPU یا L4)، تا نه حافظه هدر برود و نه خطای کمبود حافظه بگیریم. `load_split` هر split را یک بار از Drive به دیسک محلی Colab کپی می‌کند، چون خواندن مستقیم از Drive کند است. لیست ۴۲ ویژگی فقط یک بار اینجا تعریف شده، تا همه نوت‌بوک‌ها دقیقاً یک لیست را استفاده کنند.
@@ -448,11 +452,11 @@ splits = spark.read.parquet("/content/splits")
 ```python
 # === Phase 6: Modeling DT -> RF -> XGBoost, Round 3 settings shown (notebook 04_models) ===
 TASK = "binary"           # "binary" (Benign vs attack) or "multi" (10 classes)
-FEATURE_SET = "domain50"  # "domain42" (Round 1), "data" (Round 2, from feature_report.csv) or "domain50" (Round 3)
+FEATURE_SET = "domain46"  # "domain42" (Round 1), "domain50" (Round 2), "domain46" (domain50 without the leaking IAT columns); "data" = old 58
 DROP_WIN = False          # True = without fwd_/bwd_init_win_bytes (possible lab artifacts); team decision Dec 19: always False from Round 3
 MODELS = ["dt", "rf", "xgb"]   # CPU runtime: ["dt", "rf"]; L4 GPU: all three
 SQRT_WEIGHTS = False      # True = square root of the class weights (softer)
-FIX_TIME = True           # True = dates in time-gap columns become MISSING (timestamp leak fix, Dec 20)
+FIX_TIME = False          # True = dates in time-gap columns become MISSING (tried Dec 20; the MISSING value still flags the broken rows)
 
 spark, CORES = start_spark()
 GPU = shutil.which("nvidia-smi") is not None and subprocess.run(["nvidia-smi"], capture_output=True).returncode == 0
@@ -467,6 +471,8 @@ if FEATURE_SET == "domain42":
     FEATS = list(DOMAIN42)
 elif FEATURE_SET == "domain50":
     FEATS = list(DOMAIN50)
+elif FEATURE_SET == "domain46":
+    FEATS = list(DOMAIN46)
 else:
     feature_report = pd.read_csv(f"{BASE}/reports/feature_report.csv")
     FEATS = feature_report.loc[feature_report["status"] == "kept", "column"].tolist()
@@ -591,6 +597,7 @@ NUMERIC = {"int", "bigint", "double", "float", "smallint", "tinyint", "boolean"}
 ALL_FEATS = [c for c, t in train.dtypes if t in NUMERIC and c != "is_attack"]
 FEATURE_SETS = {"domain42": DOMAIN42,
                 "domain50": DOMAIN50,
+                "domain46": DOMAIN46,
                 "domain41_nowin": [c for c in DOMAIN42 if c != "fwd_init_win_bytes"],
                 "all": ALL_FEATS}
 report_path = f"{BASE}/reports/feature_report.csv"   # Phase 4b output; checked once it exists
@@ -655,6 +662,23 @@ for split_name in ["train", "test_balanced", "test_natural"]:
 stamp = pd.concat(stamp)
 stamp.to_csv(f"{BASE}/reports/timestamp_values.csv", index=False)
 stamp[stamp["split"] == "train"].pivot_table(index="column", columns="label", values="share").fillna(0)
+
+# Leak check (Dec 20): can the domain46 columns still tell which rows came from a broken source file?
+# "broken" = any time-gap column holds a date. Within a class, accuracy far above the majority share = leftover leak.
+from pyspark.ml.feature import VectorAssembler
+from pyspark.ml.classification import DecisionTreeClassifier
+broken = F.greatest(*[((F.col(c) >= LO) & (F.col(c) <= HI)).cast("int") for c in time_columns()]).cast("double")
+d = VectorAssembler(inputCols=DOMAIN46, outputCol="features").transform(train.withColumn("broken", broken))
+fit_part, check_part = d.select("features", "broken", "label").randomSplit([0.7, 0.3], seed=42)
+pred = DecisionTreeClassifier(labelCol="broken", maxDepth=10, seed=42).fit(fit_part).transform(check_part)
+leak = (pred.groupBy("label")
+            .agg(F.count("*").alias("rows"), F.avg("broken").alias("broken_share"),
+                 F.avg((F.col("prediction") == F.col("broken")).cast("int")).alias("accuracy"))
+            .toPandas())
+leak["majority_share"] = leak["broken_share"].apply(lambda b: max(b, 1 - b))   # accuracy of always guessing the larger group
+leak = leak.round(4).sort_values("label")
+leak.to_csv(f"{BASE}/reports/leak_check_domain46.csv", index=False)
+leak
 ```
 
 **توضیح:** وقتی DT، RF و XGBoost با هر تنظیمی به یک عدد می‌رسند، مشکل احتمالاً از ویژگی‌هاست نه از مدل. این بخش می‌شمارد چند ردیف `train` دقیقاً مثل ردیفی با برچسب دیگر هستند. نتیجه نشان داد با ۴۲ ویژگی نیمی از HOIC، SSH و Bot از کلاس‌های دیگر قابل تشخیص نیستند، ولی با همه ۳۱۶ ویژگی هیچ ردیف مبهمی نیست. پس دور دوم باید ویژگی‌های جداکننده را نگه دارد. بعد از فاز 4b، دو مجموعه `data_kept` و `data_kept_nowin` هم به همین چک اضافه شدند: روی ۵۸ ستون صفر ردیف مبهم، و روی ۵۶ ستون فقط ۱۸ ردیف.
@@ -776,7 +800,7 @@ SQRT_WEIGHTS = False
 
 ```python
 # === Phase 7: Final evaluation on both test sets (notebook 05_evaluate; L4 runtime) ===
-RUNS = ["domain42", "domain42_nowin", "data", "data_nowin", "domain50", "domain50_timefix"]   # all rounds; _timefix = timestamp leak fixed
+RUNS = ["domain42", "domain42_nowin", "data", "data_nowin", "domain50", "domain50_timefix", "domain46"]   # all rounds; _timefix = timestamp leak fixed
 TASKS = ["binary", "multi"]
 TEST_SETS = ["test_balanced", "test_natural"]   # balanced like train; natural = real 89/11 mix (real false-alarm rate)
 WIN = ("fwd_init_win_bytes", "bwd_init_win_bytes")
@@ -796,7 +820,7 @@ kept = pd.read_csv(f"{BASE}/reports/feature_report.csv").query("status == 'kept'
 
 def features_for(run):
     """The exact feature list each run was trained on (same rules as 04_models)."""
-    base = list(DOMAIN50) if run.startswith("domain50") else list(DOMAIN42) if run.startswith("domain42") else list(kept)
+    base = list(DOMAIN46) if run.startswith("domain46") else list(DOMAIN50) if run.startswith("domain50") else list(DOMAIN42) if run.startswith("domain42") else list(kept)
     return [c for c in base if c not in WIN] if "_nowin" in run else base
 
 LOADERS = {"dt": DecisionTreeClassificationModel, "rf": RandomForestClassificationModel, "xgb": SparkXGBClassifierModel}
@@ -888,7 +912,7 @@ def plot_cm(run, task, model, test):
 
 # Best model of each feature set (by test_balanced macro-F1), shown on test_natural
 for task in TASKS:
-    for run in ["domain42", "domain50", "domain50_timefix"]:
+    for run in ["domain42", "domain50", "domain46"]:
         r = results.query("task == @task and run == @run and test_set == 'test_balanced'")
         best = r.loc[r.macro_f1.idxmax(), "model"]
         plot_cm(run, task, best, "test_natural")

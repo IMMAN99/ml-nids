@@ -1,0 +1,395 @@
+features: ["active_mean", "avg_fwd_bulk_rate", "bwd_ack_flag_percentage_in_total", "bwd_packets_count", "bwd_rst_flag_counts", "bwd_syn_flag_counts", "bwd_syn_flag_percentage_in_total", "bytes_rate", "down_up_rate", "duration", "fin_flag_percentage_in_total", "fwd_ack_flag_percentage_in_total", "fwd_bulk_total_size", "fwd_init_win_bytes", "fwd_packets_IAT_max", "fwd_packets_rate", "fwd_payload_bytes_mean", "fwd_payload_bytes_median", "fwd_payload_bytes_std", "fwd_syn_flag_counts", "handshake_duration", "idle_max", "idle_mean", "incomplete_handshake", "mean_bwd_header_bytes_delta_len", "mean_bwd_packets_delta_time", "mean_fwd_packets_delta_len", "mean_fwd_packets_delta_time", "mode_bwd_header_bytes_delta_len", "packet_IAT_std", "packets_IAT_cov", "packets_count", "packets_rate", "psh_flag_percentage_in_total", "rst_flag_counts", "rst_flag_percentage_in_total", "std_bwd_header_bytes_delta_len", "std_fwd_packets_delta_len", "std_fwd_packets_delta_time", "std_fwd_payload_bytes_delta_len", "subflow_fwd_packets", "syn_flag_percentage_in_total", "bwd_packets_IAT_mode", "fwd_mode_header_bytes", "max_header_bytes", "bwd_min_header_bytes", "bwd_packets_IAT_min", "bwd_mean_header_bytes", "bwd_init_win_bytes", "bwd_packets_IAT_max"]
+labels: ["Benign", "Attack"]
+
+DecisionTreeClassificationModel: uid=DecisionTreeClassifier_9c5bec422807, depth=20, numNodes=261, numClasses=2, numFeatures=50
+  If (feature 48 <= 27041.5)
+   If (feature 48 <= 26713.5)
+    If (feature 49 <= -5.0E8)
+     If (feature 44 <= 30.0)
+      If (feature 48 <= 216.5)
+       If (feature 2 <= 0.015625)
+        Predict: 0.0
+       Else (feature 2 > 0.015625)
+        If (feature 44 <= 26.0)
+         Predict: 0.0
+        Else (feature 44 > 26.0)
+         If (feature 32 <= 308.2886604105438)
+          Predict: 0.0
+         Else (feature 32 > 308.2886604105438)
+          If (feature 15 <= 4653.334201784411)
+           Predict: 1.0
+          Else (feature 15 > 4653.334201784411)
+           Predict: 0.0
+      Else (feature 48 > 216.5)
+       If (feature 48 <= 220.5)
+        If (feature 10 <= 2.2202486678505E-4)
+         If (feature 2 <= 0.503968253968254)
+          Predict: 0.0
+         Else (feature 2 > 0.503968253968254)
+          Predict: 1.0
+        Else (feature 10 > 2.2202486678505E-4)
+         Predict: 0.0
+       Else (feature 48 > 220.5)
+        If (feature 10 <= 2.2202486678505E-4)
+         If (feature 34 <= 0.5)
+          If (feature 48 <= 280.0)
+           If (feature 48 <= 226.0)
+            If (feature 9 <= 4.76837158203125E-7)
+             If (feature 48 <= 223.5)
+              Predict: 0.0
+             Else (feature 48 > 223.5)
+              Predict: 1.0
+            Else (feature 9 > 4.76837158203125E-7)
+             Predict: 0.0
+           Else (feature 48 > 226.0)
+            Predict: 0.0
+          Else (feature 48 > 280.0)
+           Predict: 0.0
+         Else (feature 34 > 0.5)
+          Predict: 0.0
+        Else (feature 10 > 2.2202486678505E-4)
+         Predict: 0.0
+     Else (feature 44 > 30.0)
+      If (feature 9 <= 0.0111474990844726)
+       If (feature 11 <= 0.3344748858447488)
+        If (feature 13 <= 26885.5)
+         If (feature 48 <= 238.0)
+          If (feature 9 <= 1.3470649719238281E-5)
+           If (feature 9 <= 9.5367431640625E-6)
+            If (feature 48 <= 233.5)
+             If (feature 13 <= 8922.0)
+              If (feature 48 <= 216.5)
+               Predict: 0.0
+              Else (feature 48 > 216.5)
+               If (feature 48 <= 228.5)
+                If (feature 48 <= 226.0)
+                 Predict: 1.0
+                Else (feature 48 > 226.0)
+                 Predict: 0.0
+               Else (feature 48 > 228.5)
+                Predict: 1.0
+             Else (feature 13 > 8922.0)
+              Predict: 1.0
+            Else (feature 48 > 233.5)
+             Predict: 1.0
+           Else (feature 9 > 9.5367431640625E-6)
+            If (feature 13 <= 8922.0)
+             Predict: 0.0
+            Else (feature 13 > 8922.0)
+             Predict: 1.0
+          Else (feature 9 > 1.3470649719238281E-5)
+           If (feature 44 <= 36.0)
+            If (feature 15 <= 4653.334201784411)
+             Predict: 1.0
+            Else (feature 15 > 4653.334201784411)
+             Predict: 0.0
+           Else (feature 44 > 36.0)
+            If (feature 43 <= 42.0)
+             If (feature 13 <= 8922.0)
+              If (feature 2 <= 0.3867521367521367)
+               Predict: 1.0
+              Else (feature 2 > 0.3867521367521367)
+               Predict: 0.0
+             Else (feature 13 > 8922.0)
+              Predict: 1.0
+            Else (feature 43 > 42.0)
+             Predict: 0.0
+         Else (feature 48 > 238.0)
+          If (feature 48 <= 240.5)
+           If (feature 2 <= 0.503968253968254)
+            Predict: 0.0
+           Else (feature 2 > 0.503968253968254)
+            Predict: 1.0
+          Else (feature 48 > 240.5)
+           Predict: 0.0
+        Else (feature 13 > 26885.5)
+         Predict: 0.0
+       Else (feature 11 > 0.3344748858447488)
+        If (feature 43 <= 22.0)
+         Predict: 0.0
+        Else (feature 43 > 22.0)
+         If (feature 13 <= 238.0)
+          Predict: 1.0
+         Else (feature 13 > 238.0)
+          Predict: 0.0
+      Else (feature 9 > 0.0111474990844726)
+       If (feature 13 <= 238.0)
+        If (feature 13 <= 137.0)
+         Predict: 0.0
+        Else (feature 13 > 137.0)
+         If (feature 15 <= 18.70941474546571)
+          Predict: 0.0
+         Else (feature 15 > 18.70941474546571)
+          Predict: 1.0
+       Else (feature 13 > 238.0)
+        Predict: 0.0
+    Else (feature 49 > -5.0E8)
+     If (feature 47 <= 32.7115)
+      If (feature 5 <= 1.5)
+       If (feature 43 <= 30.0)
+        If (feature 43 <= 10.0)
+         If (feature 47 <= 24.08945)
+          Predict: 0.0
+         Else (feature 47 > 24.08945)
+          If (feature 25 <= 31.748350000000002)
+           If (feature 9 <= 1.1086463928222656E-5)
+            If (feature 9 <= 8.940696716308594E-6)
+             Predict: 1.0
+            Else (feature 9 > 8.940696716308594E-6)
+             Predict: 0.0
+           Else (feature 9 > 1.1086463928222656E-5)
+            If (feature 2 <= 0.503968253968254)
+             Predict: 1.0
+            Else (feature 2 > 0.503968253968254)
+             If (feature 48 <= 228.5)
+              If (feature 9 <= 0.00315153598785395)
+               Predict: 0.0
+              Else (feature 9 > 0.00315153598785395)
+               Predict: 1.0
+             Else (feature 48 > 228.5)
+              Predict: 1.0
+          Else (feature 25 > 31.748350000000002)
+           If (feature 48 <= 220.5)
+            Predict: 1.0
+           Else (feature 48 > 220.5)
+            Predict: 0.0
+        Else (feature 43 > 10.0)
+         Predict: 0.0
+       Else (feature 43 > 30.0)
+        If (feature 13 <= 252.5)
+         If (feature 13 <= 215.0)
+          Predict: 0.0
+         Else (feature 13 > 215.0)
+          If (feature 13 <= 238.0)
+           If (feature 7 <= 0.32529030284838656)
+            If (feature 34 <= 0.5)
+             If (feature 13 <= 220.0)
+              Predict: 1.0
+             Else (feature 13 > 220.0)
+              If (feature 13 <= 231.5)
+               Predict: 0.0
+              Else (feature 13 > 231.5)
+               Predict: 1.0
+            Else (feature 34 > 0.5)
+             If (feature 13 <= 231.5)
+              Predict: 1.0
+             Else (feature 13 > 231.5)
+              Predict: 0.0
+           Else (feature 7 > 0.32529030284838656)
+            Predict: 0.0
+          Else (feature 13 > 238.0)
+           Predict: 1.0
+        Else (feature 13 > 252.5)
+         If (feature 13 <= 26865.0)
+          Predict: 0.0
+         Else (feature 13 > 26865.0)
+          If (feature 13 <= 26885.5)
+           If (feature 27 <= 6.5073)
+            Predict: 0.0
+           Else (feature 27 > 6.5073)
+            If (feature 40 <= 1.5086206896551724)
+             If (feature 40 <= 1.4083333333333332)
+              Predict: 0.0
+             Else (feature 40 > 1.4083333333333332)
+              If (feature 27 <= 165.42579999999998)
+               If (feature 27 <= 24.54905)
+                If (feature 30 <= 0.33545)
+                 If (feature 38 <= 0.016)
+                  Predict: 1.0
+                 Else (feature 38 > 0.016)
+                  If (feature 38 <= 2.50535)
+                   If (feature 27 <= 16.1144)
+                    Predict: 1.0
+                   Else (feature 27 > 16.1144)
+                    If (feature 38 <= 0.4108)
+                     Predict: 0.0
+                    Else (feature 38 > 0.4108)
+                     Predict: 1.0
+                  Else (feature 38 > 2.50535)
+                   Predict: 1.0
+                Else (feature 30 > 0.33545)
+                 If (feature 27 <= 11.29775)
+                  Predict: 1.0
+                 Else (feature 27 > 11.29775)
+                  Predict: 0.0
+               Else (feature 27 > 24.54905)
+                Predict: 1.0
+              Else (feature 27 > 165.42579999999998)
+               Predict: 0.0
+            Else (feature 40 > 1.5086206896551724)
+             Predict: 0.0
+          Else (feature 13 > 26885.5)
+           Predict: 0.0
+      Else (feature 5 > 1.5)
+       If (feature 9 <= 0.2480250597000122)
+        If (feature 30 <= 1.2220499999999999)
+         Predict: 0.0
+        Else (feature 30 > 1.2220499999999999)
+         If (feature 13 <= 4421.0)
+          Predict: 1.0
+         Else (feature 13 > 4421.0)
+          Predict: 0.0
+       Else (feature 9 > 0.2480250597000122)
+        Predict: 0.0
+     Else (feature 47 > 32.7115)
+      If (feature 48 <= 238.0)
+       Predict: 1.0
+      Else (feature 48 > 238.0)
+       Predict: 0.0
+   Else (feature 48 > 26713.5)
+    If (feature 18 <= 372.0063)
+     If (feature 47 <= 22.9694)
+      If (feature 37 <= 16.17425)
+       If (feature 16 <= 9.14285)
+        Predict: 0.0
+       Else (feature 16 > 9.14285)
+        Predict: 1.0
+      Else (feature 37 > 16.17425)
+       If (feature 13 <= 14854.0)
+        If (feature 10 <= 0.26136363636363635)
+         Predict: 0.0
+        Else (feature 10 > 0.26136363636363635)
+         If (feature 2 <= 0.3867521367521367)
+          Predict: 0.0
+         Else (feature 2 > 0.3867521367521367)
+          Predict: 1.0
+       Else (feature 13 > 14854.0)
+        Predict: 1.0
+     Else (feature 47 > 22.9694)
+      If (feature 33 <= 0.11796331435800125)
+       If (feature 2 <= 0.015625)
+        Predict: 1.0
+       Else (feature 2 > 0.015625)
+        Predict: 0.0
+      Else (feature 33 > 0.11796331435800125)
+       If (feature 49 <= 9.609188556671143)
+        If (feature 24 <= -5.5)
+         If (feature 9 <= 0.02005684375762935)
+          Predict: 1.0
+         Else (feature 9 > 0.02005684375762935)
+          Predict: 0.0
+        Else (feature 24 > -5.5)
+         If (feature 40 <= 9.833333333333332)
+          If (feature 26 <= 0.0909)
+           If (feature 39 <= 13.3956)
+            If (feature 13 <= 238.0)
+             Predict: 1.0
+            Else (feature 13 > 238.0)
+             Predict: 0.0
+           Else (feature 39 > 13.3956)
+            If (feature 36 <= 1.0133999999999999)
+             Predict: 0.0
+            Else (feature 36 > 1.0133999999999999)
+             If (feature 40 <= 5.574742268041238)
+              If (feature 20 <= 0.06805)
+               If (feature 10 <= 0.22649572649572647)
+                If (feature 6 <= 0.042109929078014155)
+                 If (feature 3 <= 13.5)
+                  Predict: 0.0
+                 Else (feature 3 > 13.5)
+                  Predict: 1.0
+                Else (feature 6 > 0.042109929078014155)
+                 If (feature 20 <= 0.011349999999999999)
+                  Predict: 1.0
+                 Else (feature 20 > 0.011349999999999999)
+                  If (feature 16 <= 109.31665)
+                   If (feature 15 <= 89.6640325730979)
+                    Predict: 0.0
+                   Else (feature 15 > 89.6640325730979)
+                    Predict: 1.0
+                  Else (feature 16 > 109.31665)
+                   If (feature 18 <= 314.49325)
+                    If (feature 43 <= 22.0)
+                     If (feature 14 <= 0.0629850625991821)
+                      Predict: 0.0
+                     Else (feature 14 > 0.0629850625991821)
+                      Predict: 1.0
+                    Else (feature 43 > 22.0)
+                     Predict: 1.0
+                   Else (feature 18 > 314.49325)
+                    Predict: 0.0
+               Else (feature 10 > 0.22649572649572647)
+                If (feature 3 <= 4.5)
+                 Predict: 0.0
+                Else (feature 3 > 4.5)
+                 Predict: 1.0
+              Else (feature 20 > 0.06805)
+               If (feature 40 <= 0.125)
+                Predict: 0.0
+               Else (feature 40 > 0.125)
+                If (feature 3 <= 11.5)
+                 Predict: 1.0
+                Else (feature 3 > 11.5)
+                 Predict: 0.0
+             Else (feature 40 > 5.574742268041238)
+              If (feature 18 <= 198.23005)
+               Predict: 0.0
+              Else (feature 18 > 198.23005)
+               If (feature 3 <= 8.5)
+                If (feature 16 <= 102.47895)
+                 If (feature 24 <= -3.5)
+                  Predict: 0.0
+                 Else (feature 24 > -3.5)
+                  Predict: 1.0
+                Else (feature 16 > 102.47895)
+                 If (feature 10 <= 2.2202486678505E-4)
+                  If (feature 1 <= 60.18317451442655)
+                   Predict: 0.0
+                  Else (feature 1 > 60.18317451442655)
+                   Predict: 1.0
+                 Else (feature 10 > 2.2202486678505E-4)
+                  If (feature 49 <= 5.003756999969482)
+                   Predict: 1.0
+                  Else (feature 49 > 5.003756999969482)
+                   If (feature 9 <= 5.844745516777039)
+                    Predict: 0.0
+                   Else (feature 9 > 5.844745516777039)
+                    Predict: 1.0
+               Else (feature 3 > 8.5)
+                Predict: 0.0
+          Else (feature 26 > 0.0909)
+           If (feature 2 <= 0.40161290322580645)
+            Predict: 1.0
+           Else (feature 2 > 0.40161290322580645)
+            If (feature 8 <= 1.442222222222222)
+             Predict: 0.0
+            Else (feature 8 > 1.442222222222222)
+             Predict: 1.0
+         Else (feature 40 > 9.833333333333332)
+          Predict: 0.0
+       Else (feature 49 > 9.609188556671143)
+        If (feature 13 <= 14854.0)
+         If (feature 10 <= 0.1742424242424242)
+          Predict: 0.0
+         Else (feature 10 > 0.1742424242424242)
+          Predict: 1.0
+        Else (feature 13 > 14854.0)
+         If (feature 13 <= 26885.5)
+          If (feature 40 <= 4.083333333333334)
+           Predict: 1.0
+          Else (feature 40 > 4.083333333333334)
+           Predict: 0.0
+         Else (feature 13 > 26885.5)
+          Predict: 0.0
+    Else (feature 18 > 372.0063)
+     If (feature 7 <= 615396.9719544472)
+      If (feature 47 <= 33.2381)
+       Predict: 0.0
+      Else (feature 47 > 33.2381)
+       Predict: 1.0
+     Else (feature 7 > 615396.9719544472)
+      If (feature 37 <= 168.4138)
+       Predict: 0.0
+      Else (feature 37 > 168.4138)
+       If (feature 6 <= 4.920032685129E-4)
+        Predict: 0.0
+       Else (feature 6 > 4.920032685129E-4)
+        Predict: 1.0
+  Else (feature 48 > 27041.5)
+   If (feature 48 <= 28300.0)
+    If (feature 2 <= 0.9302325581395349)
+     Predict: 0.0
+    Else (feature 2 > 0.9302325581395349)
+     Predict: 1.0
+   Else (feature 48 > 28300.0)
+    Predict: 0.0

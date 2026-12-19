@@ -1,0 +1,7 @@
+DecisionTreeClassificationModel: uid=DecisionTreeClassifier_9c5bec422807, depth=20, numNodes=261, numClasses=2, numFeatures=50
+  If (bwd_init_win_bytes <= 27041.5)
+   If (bwd_init_win_bytes <= 26713.5)
+   Else (bwd_init_win_bytes > 26713.5)
+  Else (bwd_init_win_bytes > 27041.5)
+   If (bwd_init_win_bytes <= 28300.0)
+   Else (bwd_init_win_bytes > 28300.0)

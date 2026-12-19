@@ -1,0 +1,15 @@
+  If (bwd_init_win_bytes <= 27041.5)
+   If (bwd_init_win_bytes <= 26713.5)
+    If (bwd_packets_IAT_max <= -5.0E8)
+    Else (bwd_packets_IAT_max > -5.0E8)
+   Else (bwd_init_win_bytes > 26713.5)
+    If (fwd_payload_bytes_std <= 372.0063)
+    Else (fwd_payload_bytes_std > 372.0063)
+  Else (bwd_init_win_bytes > 27041.5)
+   If (bwd_init_win_bytes <= 28300.0)
+    If (bwd_ack_flag_percentage_in_total <= 0.9302325581395349)
+     Predict: Benign
+    Else (bwd_ack_flag_percentage_in_total > 0.9302325581395349)
+     Predict: Attack
+   Else (bwd_init_win_bytes > 28300.0)
+    Predict: Benign
