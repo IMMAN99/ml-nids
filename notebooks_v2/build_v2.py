@@ -314,7 +314,7 @@ save("v2_00b_day_gate", [
     md("# v2 Phase 0b: Capture-day gate\nThe broken-row gate (v2_01) failed because broken rows are a flow shape (no packets back, zero duration), which ordinary columns legitimately show. The real question is whether the features still carry the **capture day**: Benign traffic exists on all 10 days, so a tree that predicts the day of a Benign flow far above chance means day-specific traces are left. domain50 (with the timestamp columns) is the positive control.\n\nNote: Benign traffic can differ a little between days for real reasons (different user activity), so v2_domain may sit somewhat above chance; it should be far below domain50.\n\nRuntime: CPU High-RAM. Output: `v2/reports/day_gate.csv`."),
     *SETUP,
     md("## Download and verify"), *[code(c) for c in split(B[1], ["spark, CORES"])],
-    md("## v1 cleaning functions"), code("\n\n".join(cl[1:4])),
+    md("## v1 cleaning functions"), code("\n\n".join([cl[0], cl[2], cl[4]])),
     md("## Benign sample per day"), code(DG_LOAD),
     md("## Day gate"), code(DG_TEST),
 ])
