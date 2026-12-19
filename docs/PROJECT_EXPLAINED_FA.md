@@ -616,6 +616,27 @@ for split_name in ["test_balanced", "test_natural"]:
 overlap = pd.concat(overlap)
 overlap.to_csv(f"{BASE}/reports/train_test_overlap.csv", index=False)
 overlap.pivot_table(index="label", columns=["test_set", "feature_set"], values="share")
+
+# Timestamp check (Dec 20): time-gap columns should hold seconds, not dates.
+# Values between 1.5e9 and 1.53e9 are Unix times from Jul 2017 to Jun 2018 (capture: Feb 14 - Mar 2, 2018).
+LO, HI = 1.5e9, 1.53e9
+stamp = []
+for split_name in ["train", "test_balanced", "test_natural"]:
+    df = train if split_name == "train" else load_split(spark, split_name)
+    is_date = {c: ((F.col(c) >= LO) & (F.col(c) <= HI)) for c in ALL_FEATS}
+    any_date = F.greatest(*[e.cast("int") for e in is_date.values()])   # 1 if any column holds a date
+    hits = (df.groupBy("label")
+              .agg(F.count("*").alias("total"), F.sum(any_date).alias("ANY_COLUMN"),
+                   *[F.sum(e.cast("int")).alias(c) for c, e in is_date.items()])
+              .toPandas()
+              .melt(id_vars=["label", "total"], var_name="column", value_name="count"))
+    hits = hits[hits["count"] > 0].copy()
+    hits["share"] = (hits["count"] / hits["total"]).round(4)
+    hits["split"] = split_name
+    stamp.append(hits)
+stamp = pd.concat(stamp)
+stamp.to_csv(f"{BASE}/reports/timestamp_values.csv", index=False)
+stamp[stamp["split"] == "train"].pivot_table(index="column", columns="label", values="share").fillna(0)
 ```
 
 **توضیح:** وقتی DT، RF و XGBoost با هر تنظیمی به یک عدد می‌رسند، مشکل احتمالاً از ویژگی‌هاست نه از مدل. این بخش می‌شمارد چند ردیف `train` دقیقاً مثل ردیفی با برچسب دیگر هستند. نتیجه نشان داد با ۴۲ ویژگی نیمی از HOIC، SSH و Bot از کلاس‌های دیگر قابل تشخیص نیستند، ولی با همه ۳۱۶ ویژگی هیچ ردیف مبهمی نیست. پس دور دوم باید ویژگی‌های جداکننده را نگه دارد. بعد از فاز 4b، دو مجموعه `data_kept` و `data_kept_nowin` هم به همین چک اضافه شدند: روی ۵۸ ستون صفر ردیف مبهم، و روی ۵۶ ستون فقط ۱۸ ردیف.

@@ -62,9 +62,9 @@ box(860, 793, 440, 104, "test", "Test sets", ["test_balanced · test_natural", "
 # feature sets
 out.append(f'<rect x="60" y="962" width="740" height="196" rx="14" fill="#F7FBFA" stroke="#23857A" stroke-width="2"/>')
 out.append('<text x="80" y="992" font-size="19" font-weight="bold" fill="#1F2933">Feature sets (chosen on train only)</text>')
-box(80, 1008, 225, 132, "feat", "Domain 42", ["Taha, per attack", "Round 1"], size=14, tsize=17)
-box(320, 1008, 225, 132, "feat", "Data-driven 58", ["constant → |r|>0.95", "→ RF importance", "Round 2"], size=14, tsize=17)
-box(560, 1008, 225, 132, "feat", "Domain 50 (main)", ["domain 42 + 8 columns", "from the 58 ranking", "Round 3"], bold=True, size=14, tsize=17)
+box(80, 1008, 300, 132, "feat", "Domain 42 (Round 1)", ["42 columns chosen per attack", "from domain knowledge"], size=14, tsize=17)
+box(460, 1008, 320, 132, "feat", "Domain 50 (Round 2, main)", ["domain 42 + 8 columns that", "separate the confused classes", "(picked by importance ranking)"], bold=True, size=14, tsize=17)
+arrow([(382, 1074), (456, 1074)])
 
 box(X, 1200, BW, 130, "prep", "5 · Training and tuning", [
     "StringIndexer · class weights from train",
@@ -74,7 +74,7 @@ box(X, 1200, BW, 130, "prep", "5 · Training and tuning", [
 box(860, 1190, 440, 150, "check", "Ambiguity check", [
     "Round 1 hit a ceiling (macro-F1 0.957 / 0.845):",
     "16.5% of train rows identical to another class",
-    "→ more columns; domain 50 and 58: 0%",
+    "→ add 8 columns; domain 50: 0%",
 ])
 box(860, 1390, 440, 104, "check", "Overlap check", ["test rows already seen in train (50 cols):", "4 of 471,686 · 39 of 2,213,358"])
 box(X, 1380, BW, 150, "eval", "6 · Evaluation on both test sets", [
