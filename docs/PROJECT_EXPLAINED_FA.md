@@ -586,6 +586,24 @@ for name, cols in FEATURE_SETS.items():
 
 pd.concat(summary).to_csv(f"{BASE}/reports/ambiguity_by_class.csv", index=False)
 pd.concat(pairs).to_csv(f"{BASE}/reports/ambiguity_pairs.csv", index=False)
+
+# Overlap check (Dec 19): share of test rows whose exact feature values also appear in train.
+# Duplicates were removed on all columns before the split, but two different flows can still be identical on a feature subset.
+overlap = []
+for split_name in ["test_balanced", "test_natural"]:
+    test = load_split(spark, split_name)
+    test_totals = test.groupBy("label").count().withColumnRenamed("count", "total")
+    for name in ["domain42", "domain50", "data_kept", "all"]:
+        cols = FEATURE_SETS[name]
+        train_hashes = train.select(F.xxhash64(*cols).alias("h")).distinct()
+        seen = test.select("label", F.xxhash64(*cols).alias("h")).join(train_hashes, "h", "left_semi")   # test rows seen in train
+        o = (seen.groupBy("label").count().join(test_totals, "label", "right").fillna(0)
+                 .withColumn("share", F.round(F.col("count") / F.col("total"), 4))
+                 .withColumn("feature_set", F.lit(name)).withColumn("test_set", F.lit(split_name)).toPandas())
+        overlap.append(o)
+overlap = pd.concat(overlap)
+overlap.to_csv(f"{BASE}/reports/train_test_overlap.csv", index=False)
+overlap.pivot_table(index="label", columns=["test_set", "feature_set"], values="share")
 ```
 
 **توضیح:** وقتی DT، RF و XGBoost با هر تنظیمی به یک عدد می‌رسند، مشکل احتمالاً از ویژگی‌هاست نه از مدل. این بخش می‌شمارد چند ردیف `train` دقیقاً مثل ردیفی با برچسب دیگر هستند. نتیجه نشان داد با ۴۲ ویژگی نیمی از HOIC، SSH و Bot از کلاس‌های دیگر قابل تشخیص نیستند، ولی با همه ۳۱۶ ویژگی هیچ ردیف مبهمی نیست. پس دور دوم باید ویژگی‌های جداکننده را نگه دارد. بعد از فاز 4b، دو مجموعه `data_kept` و `data_kept_nowin` هم به همین چک اضافه شدند: روی ۵۸ ستون صفر ردیف مبهم، و روی ۵۶ ستون فقط ۱۸ ردیف.
