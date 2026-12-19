@@ -286,6 +286,7 @@ DG_LOAD = """# Benign flows only (Benign was captured on all 10 days); same clea
 ts = F.col("timestamp").cast("timestamp")
 benign = (raw.filter(F.col("label") == "Benign")
              .withColumn("day", F.dayofyear(ts))          # integer, so text_to_numbers leaves it alone
+             .filter(F.col("day").isNotNull())            # 14 Benign rows have no timestamp
              .drop("flow_id", "timestamp", "src_ip", "dst_ip", "src_port", "dst_port"))
 counts = benign.groupBy("day").count().toPandas().set_index("day")["count"].sort_index()
 print(counts)
