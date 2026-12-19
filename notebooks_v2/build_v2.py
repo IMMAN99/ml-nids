@@ -223,7 +223,11 @@ T_SETTINGS = '''TASK = "binary"                # "binary" first, then "multi"
 MODELS = ["dt", "rf", "xgb"]   # CPU runtime: ["dt", "rf"]; L4 GPU: all three
 SQRT_WEIGHTS = False
 FIX_TIME = False               # v2 drops the broken columns instead (no fill value, no marker)
-assert pd.read_csv(f"{V2}/reports/leak_gate.csv")["pass"].dropna().all(), "leak gate failed: do not train"'''
+# Leak gate (v2_01) failed, but each class's "broken" flag is predicted by ONE ordinary traffic column
+# (bwd_packets_count, duration, ...): broken rows are flows with no gap to measure, a structural property.
+# Team decision (Dec 20, option B): train now; v2_00b_day_gate tests for capture-day traces in parallel.
+# If the day gate fails, these results are discarded.
+print(pd.read_csv(f"{V2}/reports/leak_gate.csv")[["label", "broken_share", "accuracy", "top_columns"]])'''
 T_FEATS = '''# 7a: v2 feature list (from v2_01) and output paths
 FEATS = pd.read_csv(f"{V2}/reports/feature_set_v2_domain.csv")["column"].tolist()
 assert not [c for c in FEATS if c not in train.columns]
@@ -273,6 +277,46 @@ save("v2_03_evaluate", [
     md("## Confusion matrices (`test_natural`)"), code(ev_cm),
     md("## Comparison with the paper (Table 6)"), code(to_v2(EV["paper"])),
     md("## v1 vs v2"), code(COMPARE),
+])
+
+
+# ---------------- v2_00b_day_gate ----------------
+cl = split(B[3], ["def drop_ids", "def text_to_numbers", "def lowest_real_value", "def fill_missing", "RUN_DEV_CHECKS"])
+DG_LOAD = """# Benign flows only (Benign was captured on all 10 days); same cleaning as v1 so the columns match the splits
+ts = F.col("timestamp").cast("timestamp")
+benign = (raw.filter(F.col("label") == "Benign")
+             .withColumn("day", F.dayofyear(ts))          # integer, so text_to_numbers leaves it alone
+             .drop("flow_id", "timestamp", "src_ip", "dst_ip", "src_port", "dst_port"))
+counts = benign.groupBy("day").count().toPandas().set_index("day")["count"].sort_index()
+print(counts)
+sample = benign.sampleBy("day", {int(d): min(1.0, 30000 / n) for d, n in counts.items()}, seed=42)   # ~30k flows per day
+sample = fill_missing(text_to_numbers(sample)).cache()
+print(sample.count(), "sampled Benign flows")"""
+DG_TEST = """# Can a tree tell the capture day of a Benign flow from the features? domain50 (with the timestamp columns) vs v2_domain.
+from pyspark.ml.feature import VectorAssembler
+from pyspark.ml.classification import DecisionTreeClassifier
+V2_DOMAIN = pd.read_csv(f"{V2}/reports/feature_set_v2_domain.csv")["column"].tolist()
+d = sample.withColumn("y", F.col("day").cast("double"))
+majority = d.groupBy("y").count().agg(F.max("count")).first()[0] / d.count()
+rows = []
+for name, cols in [("domain50", DOMAIN50), ("v2_domain", V2_DOMAIN)]:
+    data = VectorAssembler(inputCols=cols, outputCol="features").transform(d).select("features", "y")
+    fit_part, check_part = data.randomSplit([0.7, 0.3], seed=42)
+    tree = DecisionTreeClassifier(labelCol="y", maxDepth=10, maxBins=64, seed=42).fit(fit_part)
+    acc = tree.transform(check_part).select(F.avg((F.col("prediction") == F.col("y")).cast("int"))).first()[0]
+    top = pd.Series(tree.featureImportances.toArray(), index=cols).sort_values(ascending=False).head(3)
+    rows.append({"feature_set": name, "day_accuracy": round(acc, 4), "majority_day_share": round(majority, 4),
+                 "top_columns": ", ".join(f"{k} ({v:.2f})" for k, v in top.items())})
+gate = pd.DataFrame(rows)
+gate.to_csv(f"{V2}/reports/day_gate.csv", index=False)
+gate"""
+save("v2_00b_day_gate", [
+    md("# v2 Phase 0b: Capture-day gate\nThe broken-row gate (v2_01) failed because broken rows are a flow shape (no packets back, zero duration), which ordinary columns legitimately show. The real question is whether the features still carry the **capture day**: Benign traffic exists on all 10 days, so a tree that predicts the day of a Benign flow far above chance means day-specific traces are left. domain50 (with the timestamp columns) is the positive control.\n\nNote: Benign traffic can differ a little between days for real reasons (different user activity), so v2_domain may sit somewhat above chance; it should be far below domain50.\n\nRuntime: CPU High-RAM. Output: `v2/reports/day_gate.csv`."),
+    *SETUP,
+    md("## Download and verify"), *[code(c) for c in split(B[1], ["spark, CORES"])],
+    md("## v1 cleaning functions"), code("\n\n".join(cl[1:4])),
+    md("## Benign sample per day"), code(DG_LOAD),
+    md("## Day gate"), code(DG_TEST),
 ])
 
 # ---------------- v2_04_interpretation ----------------

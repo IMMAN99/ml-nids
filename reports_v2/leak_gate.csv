@@ -1,0 +1,11 @@
+label,rows,broken_share,majority_share,accuracy,pass,top_columns
+Benign,1049559,0.3578,0.6422,1.0,False,"std_fwd_packets_delta_time (0.98), subflow_fwd_packets (0.01), max_header_bytes (0.00)"
+Bot,190117,0.5019,0.5019,1.0,False,"bwd_packets_count (1.00), active_mean (0.00), avg_fwd_bulk_rate (0.00)"
+Brute_Force_FTP,128740,1.0,1.0,,,
+Brute_Force_SSH,125261,0.4996,0.5004,1.0,False,"bwd_packets_count (1.00), active_mean (0.00), avg_fwd_bulk_rate (0.00)"
+DDoS_HOIC,210391,0.4989,0.5011,1.0,False,"bwd_ack_flag_percentage_in_total (1.00), active_mean (0.00), avg_fwd_bulk_rate (0.00)"
+DDoS_LOIC_HTTP,192555,0.0007,0.9993,1.0,True,"bwd_ack_flag_percentage_in_total (1.00), active_mean (0.00), avg_fwd_bulk_rate (0.00)"
+DoS_Golden_Eye,19497,0.0891,0.9109,1.0,False,"bwd_ack_flag_percentage_in_total (1.00), active_mean (0.00), avg_fwd_bulk_rate (0.00)"
+DoS_HULK,209167,0.0118,0.9882,1.0,True,"packets_count (1.00), fwd_ack_flag_percentage_in_total (0.00), bwd_ack_flag_percentage_in_total (0.00)"
+DoS_SlowHTTP,70110,1.0,1.0,,,
+DoS_Slowloris,5542,0.092,0.908,1.0,False,"duration (1.00), active_mean (0.00), bwd_ack_flag_percentage_in_total (0.00)"
