@@ -9,6 +9,16 @@ Benign,98960,1049559,0.0943,domain42,42
 DoS_HULK,784,209167,0.0037,domain42,42
 DoS_Slowloris,182,5542,0.0328,domain42,42
 DDoS_LOIC_HTTP,0,192555,0.0,domain42,42
+DoS_SlowHTTP,0,70110,0.0,domain50,50
+DDoS_HOIC,0,210391,0.0,domain50,50
+Brute_Force_SSH,0,125261,0.0,domain50,50
+Bot,0,190117,0.0,domain50,50
+DoS_Golden_Eye,0,19497,0.0,domain50,50
+Brute_Force_FTP,0,128740,0.0,domain50,50
+Benign,0,1049559,0.0,domain50,50
+DoS_HULK,0,209167,0.0,domain50,50
+DoS_Slowloris,0,5542,0.0,domain50,50
+DDoS_LOIC_HTTP,0,192555,0.0,domain50,50
 DoS_SlowHTTP,0,70110,0.0,domain41_nowin,41
 DDoS_HOIC,104959,210391,0.4989,domain41_nowin,41
 Brute_Force_SSH,62482,125261,0.4988,domain41_nowin,41
