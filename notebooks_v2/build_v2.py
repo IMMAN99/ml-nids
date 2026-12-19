@@ -60,8 +60,8 @@ AUDIT_COUNT = '''# One pass: per class and day, count values in the Unix-time ra
 def is_date(c):   # 1.4e9-1.6e9 s = 2014-2020; 1.4e12-1.6e12 = the same in milliseconds
     return ((F.col(c) >= 1.4e9) & (F.col(c) <= 1.6e9)) | ((F.col(c) >= 1.4e12) & (F.col(c) <= 1.6e12))
 NONNEG_WORDS = ["count", "duration", "rate", "IAT", "percentage", "total", "win_bytes", "bulk"]
-def must_be_nonneg(c):   # counts, durations, rates and time gaps cannot be negative; *_delta_* columns can
-    return any(w in c for w in NONNEG_WORDS) and "delta" not in c
+def must_be_nonneg(c):   # counts, durations, rates and time gaps cannot be negative; *_delta_* and skewness columns can
+    return any(w in c for w in NONNEG_WORDS) and "delta" not in c and "skewness" not in c
 
 aggs = [F.count("*").alias("rows"),
         F.sum(F.greatest(*[is_date(c).cast("int") for c in FEAT_COLS])).alias("date__ANY")]
@@ -96,10 +96,19 @@ s = base.agg(*agg2).first().asDict() if agg2 else {}
 shift = pd.Series({c: s[f"near__{c}"] / s[f"bad__{c}"] for c in date_cols if s[f"bad__{c}"]}, name="shift_match")
 shift.round(4).sort_values(ascending=False)'''
 
-AUDIT_VERDICT = '''# Verdict per column. DROP: holds dates (corruption, always), or bad values whose class rates differ by > 1 point.
+AUDIT_VERDICT = '''# Verdict rule (fixed Dec 20 after the first audit run):
+# - date values: DROP if they equal the row's own capture time (shift_match > 0.5) or their rate differs by class (> 1 point).
+#   Rates such as bytes_rate can reach 1.5e9 by chance (shift_match 0, no class difference): KEEP.
+# - negatives: DROP if their rate differs by class (> 1 point). Skewness can be negative, so it is not checked.
+def verdict(r):
+    if "skewness" in r["column"] and r["kind"] == "neg":
+        return "KEEP"
+    if r["kind"] == "date" and r["shift_match"] > 0.5:
+        return "DROP"
+    return "DROP" if r["class_spread"] > 0.01 else "KEEP"
 rep = flagged.reset_index()
 rep["shift_match"] = rep["column"].map(shift).fillna(0)
-rep["verdict"] = np.where((rep["kind"] == "date") | (rep["class_spread"] > 0.01), "DROP", "KEEP")
+rep["verdict"] = rep.apply(verdict, axis=1)
 rep = rep[rep["column"] != "ANY"].sort_values(["verdict", "bad_rate_overall"], ascending=[True, False])
 rep.round(5).to_csv(f"{V2}/reports/audit_report.csv", index=False)
 DROP = sorted(set(rep.loc[rep["verdict"] == "DROP", "column"]))
@@ -122,13 +131,25 @@ save("v2_00_leak_audit", [
     md("## Summary per column"), code(AUDIT_SUMMARY),
     md("## Shift check"), code(AUDIT_SHIFT),
     md("## Per-day check"), code(AUDIT_DAY),
-    md("## Verdicts\nRule: a column with dates is always DROP (corruption; the dataset has no raw packets, so the column cannot be recomputed). Any other bad value whose rate differs between classes by more than 1 percentage point is also DROP. A fill value or marker is never used for these columns: the marker itself would tell the model which source file a row came from."),
+    md("## Verdicts\nA column whose date values equal the row's own capture time holds the timestamp, not a time gap: DROP (the dataset has no raw packets, so it cannot be recomputed). Any bad value whose rate differs between classes by more than 1 percentage point: DROP. No fill value or marker is used for dropped columns."),
     code(AUDIT_VERDICT),
 ])
 
 # ---------------- v2_01_features_and_gate ----------------
 F_LOAD = '''# v2 feature set: domain50 minus every column the audit marked DROP. Rows are unchanged, so the v1 splits are reused.
+# Verdict rule (fixed Dec 20 after the first audit run):
+# - date values: DROP if they equal the row's own capture time (shift_match > 0.5) or their rate differs by class (> 1 point).
+#   Rates such as bytes_rate can reach 1.5e9 by chance (shift_match 0, no class difference): KEEP.
+# - negatives: DROP if their rate differs by class (> 1 point). Skewness can be negative, so it is not checked.
+def verdict(r):
+    if "skewness" in r["column"] and r["kind"] == "neg":
+        return "KEEP"
+    if r["kind"] == "date" and r["shift_match"] > 0.5:
+        return "DROP"
+    return "DROP" if r["class_spread"] > 0.01 else "KEEP"
 audit = pd.read_csv(f"{V2}/reports/audit_report.csv")
+audit["verdict"] = audit.apply(verdict, axis=1)   # re-applied here: the first audit run used a stricter rule
+audit.to_csv(f"{V2}/reports/audit_verdicts.csv", index=False)
 DROP = sorted(set(audit.loc[audit["verdict"] == "DROP", "column"]))
 V2_DOMAIN = [c for c in DOMAIN50 if c not in DROP]
 print(len(DROP), "columns dropped; removed from domain50:", [c for c in DOMAIN50 if c in DROP])
