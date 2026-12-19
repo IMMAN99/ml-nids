@@ -389,6 +389,14 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 - Multi-class, data-driven XGB: 0.9989 (test_balanced) / 0.9756 (test_natural). The drop on test_natural is DoS_Slowloris precision 0.63 (393 Slowloris flows vs ~2M Benign: a few hundred Benign flows labelled Slowloris); all other classes F1 >= 0.988. Domain 42 XGB: 0.8437 / 0.7442, with half of HOIC and SSH predicted as Bot.
 - Without window columns (RF): binary 0.9918 / 0.9666 (FPR 1.6%), multi 0.9683 / 0.8602.
 - Paper Table 6: data-driven XGB per-class F1 is at or above the paper for all 10 classes on test_balanced; domain 42 is below for Bot, Slowloris, HOIC and SSH.
+
+**Round 3, Dec 19 (domain50 = domain 42 + 8 columns, `DROP_WIN = False`; main feature set from now on):**
+- Ambiguity check: 0 ambiguous train rows (domain 42: 16.5%).
+- Val: binary XGBoost 0.9995 (DT 0.9979, RF 0.9991); multi XGBoost 0.9920 (DT 0.9787, RF 0.9708).
+- Test, XGBoost: binary 0.9995 / 0.9992 (balanced / natural), Benign FPR 0.03% (663 false alarms), 81 missed attacks, PR-AUC 1.000; multi 0.9926 / 0.9315.
+- Multi on real traffic is lower than the 58 (0.9756): Benign flows labelled DoS_HULK (2,280), DoS_Slowloris (1,472) and Bot (460); Slowloris precision 0.21 on 393 flows.
+- Paper Table 6: 9 of 10 classes at or above the paper; DoS_Slowloris 0.931 vs 0.97.
+- `reports/val_results_domain50_multi.csv` was rebuilt from the printed log (save cell did not run before the runtime was deleted).
 ### Phase 8: Interpretation
 **Goal:** explain why the models make their decisions.
 **Owner:** Taha | started Dec 18, done by **Dec 19**
