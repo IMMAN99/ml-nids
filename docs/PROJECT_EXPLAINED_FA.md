@@ -190,6 +190,20 @@ def load_split(spark, name):
         shutil.copytree(f"{BASE}/processed/splits/split={name}", local)
     return spark.read.parquet(local)
 
+# Time-gap columns that hold a Unix date instead of seconds (found Dec 20 in the DT rules; see 04b timestamp check)
+LO, HI = 1.5e9, 1.53e9   # Unix dates Jul 2017 - Jun 2018; the capture ran Feb 14 - Mar 2, 2018
+
+def time_columns():
+    """Columns where train rows hold a date (from reports/timestamp_values.csv, train split only)."""
+    t = pd.read_csv(f"{BASE}/reports/timestamp_values.csv")
+    return sorted(set(t.loc[(t["split"] == "train") & (t["column"] != "ANY_COLUMN"), "column"]))
+
+def fix_time_columns(df, cols):
+    """A date in a time-gap column is an extractor error, not a time gap: treat it as missing (MISSING)."""
+    for c in cols:
+        df = df.withColumn(c, F.when((F.col(c) >= LO) & (F.col(c) <= HI), F.lit(MISSING)).otherwise(F.col(c)))
+    return df
+
 # Taha's 42 domain features (Phase 4a, real column names; also in reports/features_domain42.csv)
 DOMAIN42 = ["active_mean", "avg_fwd_bulk_rate", "bwd_ack_flag_percentage_in_total", "bwd_packets_count",
             "bwd_rst_flag_counts", "bwd_syn_flag_counts", "bwd_syn_flag_percentage_in_total", "bytes_rate",
@@ -438,10 +452,15 @@ FEATURE_SET = "domain50"  # "domain42" (Round 1), "data" (Round 2, from feature_
 DROP_WIN = False          # True = without fwd_/bwd_init_win_bytes (possible lab artifacts); team decision Dec 19: always False from Round 3
 MODELS = ["dt", "rf", "xgb"]   # CPU runtime: ["dt", "rf"]; L4 GPU: all three
 SQRT_WEIGHTS = False      # True = square root of the class weights (softer)
+FIX_TIME = True           # True = dates in time-gap columns become MISSING (timestamp leak fix, Dec 20)
 
 spark, CORES = start_spark()
 GPU = shutil.which("nvidia-smi") is not None and subprocess.run(["nvidia-smi"], capture_output=True).returncode == 0
 train, val = load_split(spark, "train"), load_split(spark, "val")   # test sets are not touched here
+if FIX_TIME:
+    TIME_COLS = time_columns()
+    train, val = fix_time_columns(train, TIME_COLS), fix_time_columns(val, TIME_COLS)
+    print("time columns fixed:", TIME_COLS)
 
 # 7a: feature list and output paths
 if FEATURE_SET == "domain42":
@@ -454,7 +473,7 @@ else:
 if DROP_WIN:   # both TCP initial-window columns are lab-specific values (Phase 4a/4b)
     FEATS = [c for c in FEATS if c not in ("fwd_init_win_bytes", "bwd_init_win_bytes")]
 assert not [c for c in FEATS if c not in train.columns]
-RUN = f"{FEATURE_SET}{'_nowin' if DROP_WIN else ''}{'_sqrtw' if SQRT_WEIGHTS else ''}"   # each setting combination gets its own files
+RUN = f"{FEATURE_SET}{'_nowin' if DROP_WIN else ''}{'_sqrtw' if SQRT_WEIGHTS else ''}{'_timefix' if FIX_TIME else ''}"   # each setting combination gets its own files
 OUT = f"{BASE}/models/{RUN}/{TASK}"
 
 # 7b: target y and class weights (from train only)
@@ -618,8 +637,7 @@ overlap.to_csv(f"{BASE}/reports/train_test_overlap.csv", index=False)
 overlap.pivot_table(index="label", columns=["test_set", "feature_set"], values="share")
 
 # Timestamp check (Dec 20): time-gap columns should hold seconds, not dates.
-# Values between 1.5e9 and 1.53e9 are Unix times from Jul 2017 to Jun 2018 (capture: Feb 14 - Mar 2, 2018).
-LO, HI = 1.5e9, 1.53e9
+# LO, HI (setup cell): Unix dates Jul 2017 - Jun 2018 (capture: Feb 14 - Mar 2, 2018).
 stamp = []
 for split_name in ["train", "test_balanced", "test_natural"]:
     df = train if split_name == "train" else load_split(spark, split_name)
