@@ -397,9 +397,12 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 - Multi on real traffic is lower than the 58 (0.9756): Benign flows labelled DoS_HULK (2,280), DoS_Slowloris (1,472) and Bot (460); Slowloris precision 0.21 on 393 flows.
 - Paper Table 6: 9 of 10 classes at or above the paper; DoS_Slowloris 0.931 vs 0.97.
 - `reports/val_results_domain50_multi.csv` was rebuilt from the printed log (save cell did not run before the runtime was deleted).
+- Train/test overlap (`reports/train_test_overlap.csv`): test rows whose 50 feature values also appear in train: 4 of 471,686 (test_balanced), 39 of 2,213,358 (test_natural). Data-driven 58: 0.08% / 0.04%; domain 42: 17.7% / 13.7%.
 ### Phase 8: Interpretation
 **Goal:** explain why the models make their decisions.
 **Owner:** Taha | started Dec 18, done by **Dec 19**
+
+> Dec 19: interpret the **domain50** models (main feature set). Raw inputs already on Drive: `reports/dt_rules_domain50_{binary,multi}.txt`, `reports/rf_importance_domain50_{binary,multi}.csv`. Also explain the multi-class test_natural errors (Benign → DoS_HULK 2,280, DoS_Slowloris 1,472, Bot 460).
 
 - [ ] Export the Decision Tree rules (`toDebugString`) and turn the top branches into readable If-Then rules
 - [ ] Feature importance plots for RF and XGBoost; compare them with the Phase 4 ranking
