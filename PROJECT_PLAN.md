@@ -564,7 +564,9 @@ Why: Phase 8 found Unix dates (Feb 14 – Mar 2, 2018) inside 21 time-gap column
 | 0b | `v2_00b_day_gate` (can the features predict the capture day of Benign flows?) | CPU High-RAM | done: day accuracy domain50 0.346, v2_domain 0.204, chance 0.102. Timestamp signal gone (domain50 used `fwd_packets_IAT_max` at 0.71); v2 keeps a spread-out residual (top `handshake_duration` 0.21), read as real day-to-day Benign variation. Fix applied: 14 Benign rows with no timestamp dropped |
 | 2 | `v2_02_train` (DT, RF, XGBoost; binary then multi) | L4 | done: val macro-F1 binary XGB 0.9993; multi XGB 0.8271, DT 0.8237, RF 0.7921 |
 | 3 | `v2_03_evaluate` (both test sets; v1 vs v2 table) | L4 | done (table below) |
+| 1b | ambiguity / overlap on `v2_domain` (from v2_01, checked Dec 20) | — | ambiguous train rows: DoS_SlowHTTP 99.98%, Brute_Force_FTP 99.99%, Bot / HOIC / SSH ~50%, Benign 4% (the multi-class ceiling). Test rows whose feature vector is in train: 36% balanced, 32% natural |
 | 4 | `v2_04_interpretation` (importance, DT rules, errors) | local (reads saved CSVs) | done: no date thresholds left in the tree rules; figures `figures/importance_v2_domain_*.png` |
+| 5 | `v2_05_full_test` (final XGBoost on every flow not in train/val, ~41.6M; also on unseen feature vectors only) | L4 High-RAM, ~45-60 min | ready |
 
 ### v1 vs v2 (XGBoost, macro-F1 on test_balanced / test_natural; `reports_v2/v1_vs_v2.csv`)
 

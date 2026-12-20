@@ -129,6 +129,8 @@
   - نشت تاریخ رفع شد: در قوانین DT دیگر هیچ آستانه تاریخ‌مانند نیست. باقی‌مانده آزمون روز (دو برابر شانس، بدون ستون غالب) به احتمال زیاد تفاوت طبیعی Benign بین روزهاست؛ این یک قضاوت است، نه اثبات.
   - test، XGBoost: binary 0.9993 (balanced) و 0.9987 (natural)، FPR 0.05٪؛ multi 0.8263 و 0.8068 (FPR 1.8٪).
   - binary تقریباً تغییر نکرد؛ multi روی `test_natural` از 0.9315 به 0.8068 رسید. یعنی نشت حدود ۱۲ امتیاز به multi-class داده بود.
+  - چک ابهام روی ۴۶ ستون (`ambiguity_v2_domain.csv`): در `train` تقریباً همه ردیف‌های DoS_SlowHTTP (۹۹.۹۸٪) و Brute_Force_FTP (۹۹.۹۹٪) و حدود نیمی از Bot، DDoS_HOIC و Brute_Force_SSH عیناً مثل ردیفی از کلاس دیگرند؛ Benign ۴٪. این سقف multi-class است: هیچ مدلی این ردیف‌ها را جدا نمی‌کند.
+  - چک هم‌پوشانی روی ۴۶ ستون (`overlap_v2_domain.csv`): ۳۶٪ ردیف‌های `test_balanced` و ۳۲٪ ردیف‌های `test_natural` بردار ویژگی‌شان در `train` هم هست (روی ۵۰ ستون تقریباً صفر بود). این ردیف‌ها flowهای متفاوت با شکل یکسان‌اند، نه ردیف تکراری؛ برای همین `v2_05_full_test` نمره را جدا روی flowهای «بردار دیده‌نشده» هم می‌دهد.
   - کلاس‌هایی که فقط با تاریخ جدا می‌شدند قاطی شدند: نیمی از Bot به DDoS_HOIC (F1 از 0.98 به 0.67)؛ DoS_SlowHTTP و Brute_Force_FTP با هم (F1 0.60 و 0.82). ۳۴,۷۲۰ flow عادی DoS_Slowloris نامیده شدند (F1 0.02).
   - فایل‌ها: `reports_v2/` (`v1_vs_v2.csv`، `test_results.csv`، `day_gate.csv`، ...)، `figures/importance_v2_domain_*.png`. سند کامل فارسی: https://claude.ai/artifact/7zNeCbQEssr71HJkMdVXKj
 

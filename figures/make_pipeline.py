@@ -73,12 +73,14 @@ box(X, 1200, BW, 130, "prep", "5 · Training and tuning", [
     "Decision Tree · Random Forest · XGBoost (L4 GPU)",
     "best settings picked on val by macro-F1",
 ])
-box(860, 1190, 440, 150, "check", "Ambiguity check", [
+box(860, 1180, 440, 190, "check", "Ambiguity check", [
     "Round 1 hit a ceiling (macro-F1 0.957 / 0.845):",
     "16.5% of train rows identical to another class",
     "→ add 8 columns; domain 50: 0%",
+    "leak-safe 46: SlowHTTP / FTP ~100%,",
+    "Bot / HOIC / SSH ~50% → multi ceiling",
 ])
-box(860, 1390, 440, 104, "check", "Overlap check", ["test rows already seen in train (50 cols):", "4 of 471,686 · 39 of 2,213,358"])
+box(860, 1400, 440, 104, "check", "Overlap check", ["test rows whose features appear in train:", "domain 50: ~0% · leak-safe 46: 36% / 32%"])
 box(X, 1380, BW, 150, "eval", "6 · Evaluation on both test sets", [
     "macro-F1 · Benign false-alarm rate · PR-AUC",
     "per-class precision / recall · confusion matrices",
@@ -114,7 +116,7 @@ arrow([(X + BW, 845), (856, 845)], "#B7791F", True)
 arrow([(1300, 845), (1340, 845), (1340, 1510), (X + BW + 4, 1510)], "#B7791F", True)
 # diagnosis loop: training -> ambiguity check -> new feature set
 arrow([(X + BW, 1265), (856, 1265)], "#7A4A9E", True)
-arrow([(1080, 1190), (1080, 1060), (804, 1060)], "#7A4A9E", True, "add separating columns", 870, 1052)
+arrow([(1080, 1180), (1080, 1060), (804, 1060)], "#7A4A9E", True, "add separating columns", 870, 1052)
 # evaluation -> overlap check
 arrow([(X + BW, 1442), (856, 1442)], "#7A4A9E", True)
 # leak found in interpretation -> leak check -> leak-safe feature set
