@@ -1,0 +1,16 @@
+  If (fwd_packets_rate <= 5105.698610539962)
+   If (std_fwd_packets_delta_len <= 659.40945)
+    If (bwd_min_header_bytes <= 30.0)
+    Else (bwd_min_header_bytes > 30.0)
+   Else (std_fwd_packets_delta_len > 659.40945)
+    If (bwd_mean_header_bytes <= 32.372299999999996)
+    Else (bwd_mean_header_bytes > 32.372299999999996)
+  Else (fwd_packets_rate > 5105.698610539962)
+   If (duration <= 1.5497207641601562E-6)
+    If (fwd_mode_header_bytes <= 36.0)
+     Predict: Benign
+    Else (fwd_mode_header_bytes > 36.0)
+     Predict: Brute_Force_FTP
+   Else (duration > 1.5497207641601562E-6)
+    If (max_header_bytes <= 36.0)
+    Else (max_header_bytes > 36.0)

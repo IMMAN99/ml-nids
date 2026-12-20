@@ -15,7 +15,7 @@ for task in ["binary", "multi"]:
     imp = pd.read_csv(f"{BASE}/reports/rf_importance_{RUN}_{task}.csv", index_col=0)["importance"].sort_values().tail(15)
     plt.figure(figsize=(8, 6))
     plt.barh(imp.index, imp.values, color=["tab:orange" if c in ADDED8 else "tab:blue" for c in imp.index])
-    plt.title(f"Random Forest importance, domain50 ({task}); orange = added columns")
+    plt.title(f"Random Forest importance, {RUN} ({task}); orange = added columns")
     plt.xlabel("importance (sum = 1)")
     plt.tight_layout()
     plt.savefig(f"{BASE}/figures/importance_{RUN}_{task}.png", dpi=150)

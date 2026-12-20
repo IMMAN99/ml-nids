@@ -559,8 +559,18 @@ Why: Phase 8 found Unix dates (Feb 14 – Mar 2, 2018) inside 21 time-gap column
 
 | Phase | Notebook | Runtime | Status |
 |---|---|---|---|
-| 0 | `v2_00_leak_audit` (raw data: dates/negatives per class and day, shift check, verdicts) | CPU High-RAM | ready |
-| 1 | `v2_01_features_and_gate` (v2_domain = domain50 minus DROP; leak gate; ambiguity; overlap) | CPU High-RAM | ready |
-| 2 | `v2_02_train` (DT, RF, XGBoost; binary then multi) | L4 | ready |
-| 3 | `v2_03_evaluate` (both test sets; v1 vs v2 table) | L4 | ready |
-| 4 | `v2_04_interpretation` (importance, DT rules, errors) | any | ready |
+| 0 | `v2_00_leak_audit` (raw data: dates/negatives per class and day, shift check, verdicts) | CPU High-RAM | done Dec 20: 18 IAT columns hold the row's own capture time (shift match 1.0); Benign broken share 0.29–0.41 on every day |
+| 1 | `v2_01_features_and_gate` (v2_domain = domain50 minus DROP; leak gate; ambiguity; overlap) | CPU High-RAM | done: v2_domain = 46 columns. Broken-row gate FAILED (accuracy 1.0 per class, always from one structural column such as `bwd_packets_count`, `duration`): broken = flow shape, not day. Team decision: option B (train, test the day in parallel) |
+| 0b | `v2_00b_day_gate` (can the features predict the capture day of Benign flows?) | CPU High-RAM | done: day accuracy domain50 0.346, v2_domain 0.204, chance 0.102. Timestamp signal gone (domain50 used `fwd_packets_IAT_max` at 0.71); v2 keeps a spread-out residual (top `handshake_duration` 0.21), read as real day-to-day Benign variation. Fix applied: 14 Benign rows with no timestamp dropped |
+| 2 | `v2_02_train` (DT, RF, XGBoost; binary then multi) | L4 | done: val macro-F1 binary XGB 0.9993; multi XGB 0.8271, DT 0.8237, RF 0.7921 |
+| 3 | `v2_03_evaluate` (both test sets; v1 vs v2 table) | L4 | done (table below) |
+| 4 | `v2_04_interpretation` (importance, DT rules, errors) | local (reads saved CSVs) | done: no date thresholds left in the tree rules; figures `figures/importance_v2_domain_*.png` |
+
+### v1 vs v2 (XGBoost, macro-F1 on test_balanced / test_natural; `reports_v2/v1_vs_v2.csv`)
+
+| Task | v1 domain42 | v1 domain50 (leaky) | v2_domain (46, leak-safe) |
+|---|---|---|---|
+| binary | 0.9577 / 0.8514 | 0.9995 / 0.9992 | 0.9993 / 0.9987 |
+| multi | 0.8437 / 0.7442 | 0.9926 / 0.9315 | 0.8263 / 0.8068 |
+
+Reading: the timestamp leak barely helped binary (attack vs Benign is still separable without it), but it carried multi-class. Without it, classes whose flows look the same collide (test_natural, XGBoost): Bot is split half Bot / half DDoS_HOIC (F1 0.98 to 0.67), DoS_SlowHTTP vs Brute_Force_FTP (F1 1.00 to 0.60 and 0.82). 34,720 Benign flows are called DoS_Slowloris (Slowloris F1 0.02, Benign FPR 1.8%). The v2 numbers are the honest ones to report.
