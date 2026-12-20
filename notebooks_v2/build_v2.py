@@ -320,6 +320,116 @@ save("v2_00b_day_gate", [
     md("## Day gate"), code(DG_TEST),
 ])
 
+
+# ---------------- v2_05_full_test ----------------
+FT_PREP = """# Held-out data = every cleaned flow that is not in train or val (test sets included), ~41.6M flows
+from pyspark.ml.feature import StringIndexerModel, VectorAssembler
+from pyspark.ml.evaluation import BinaryClassificationEvaluator as BCE
+from xgboost.spark import SparkXGBClassifierModel
+
+spark, CORES = start_spark()
+GPU = shutil.which("nvidia-smi") is not None and subprocess.run(["nvidia-smi"], capture_output=True).returncode == 0
+if not os.path.exists("/content/clean"):
+    shutil.copytree(f"{BASE}/processed/clean", "/content/clean")      # 44.3M rows, 318 columns
+clean = spark.read.parquet("/content/clean")
+train, val = load_split(spark, "train"), load_split(spark, "val")
+COLS = sorted(clean.columns)
+assert set(COLS) <= set(train.columns), set(COLS) - set(train.columns)
+FEATS = pd.read_csv(f"{V2}/reports/feature_set_v2_domain.csv")["column"].tolist()
+
+row_hash = F.xxhash64(*COLS)    # duplicates were removed on all columns, so this identifies one flow
+vec_hash = F.xxhash64(*FEATS)   # the model's input: equal hash = the model sees the same flow
+seen_rows = train.select(row_hash.alias("h")).unionByName(val.select(row_hash.alias("h"))).distinct()
+train_vecs = train.select(vec_hash.alias("v")).distinct().withColumn("seen_vec", F.lit(1))
+(clean.withColumn("h", row_hash).join(seen_rows, "h", "left_anti")
+      .withColumn("v", vec_hash).join(train_vecs, "v", "left")
+      .select("label", "is_attack", F.coalesce("seen_vec", F.lit(0)).alias("seen_vec"), *FEATS)
+      .write.mode("overwrite").parquet("/content/held"))
+held = spark.read.parquet("/content/held")
+n_clean, n_train, n_val, n_held = clean.count(), train.count(), val.count(), held.count()
+print(f"clean {n_clean:,}  train {n_train:,}  val {n_val:,}  held out {n_held:,}")
+assert n_held == n_clean - n_train - n_val, "row counts do not match: stop and check"
+counts = (held.groupBy("label").agg(F.count("*").alias("rows"), F.avg("seen_vec").alias("share_seen_in_train"))
+              .toPandas().sort_values("rows", ascending=False))
+counts.to_csv(f"{V2}/reports/full_test_counts.csv", index=False)
+counts"""
+FT_METRICS = """# Metrics from the confusion counts: one Spark pass instead of ~30 evaluator passes over 40M rows
+def metrics_from_cm(cm, labels):
+    n = len(labels)
+    M = np.zeros((n, n))
+    for y, p, c in cm[["y", "prediction", "count"]].itertuples(index=False):
+        M[int(y), int(p)] += c
+    tp, col, row = np.diag(M), M.sum(0), M.sum(1)
+    prec = np.divide(tp, col, out=np.zeros(n), where=col > 0)
+    rec = np.divide(tp, row, out=np.zeros(n), where=row > 0)
+    f1 = np.divide(2 * prec * rec, prec + rec, out=np.zeros(n), where=prec + rec > 0)
+    m = {}
+    for i, l in enumerate(labels):
+        m[f"precision_{l}"], m[f"recall_{l}"], m[f"f1_{l}"] = prec[i], rec[i], f1[i]
+    m["macro_f1"] = f1.mean()
+    m["weighted_f1"] = (f1 * row).sum() / row.sum()
+    m["accuracy"] = tp.sum() / M.sum()
+    m["min_recall"], m["min_recall_class"] = rec.min(), labels[int(rec.argmin())]
+    m["benign_fpr"] = 1 - rec[0]                     # class 0 is Benign in both tasks
+    return m
+
+# self-check on a tiny matrix (2 classes, 8 flows)
+_t = metrics_from_cm(pd.DataFrame({"y": [0, 0, 1, 1], "prediction": [0, 1, 0, 1], "count": [5, 1, 0, 2]}), ["Benign", "Attack"])
+assert abs(_t["precision_Attack"] - 2 / 3) < 1e-9 and abs(_t["recall_Benign"] - 5 / 6) < 1e-9 and _t["accuracy"] == 7 / 8"""
+FT_EVAL = """# Final model (XGBoost, v2_domain) on all held-out flows, and on those whose feature vector never appears in train
+rows, cms = [], []
+assembler = VectorAssembler(inputCols=FEATS, outputCol="features")
+SUBSETS = {"all_held_out": None, "unseen_vectors": F.col("seen_vec") == 0}
+for task in ["binary", "multi"]:
+    out = f"{V2}/models/v2_domain/{task}"
+    if task == "binary":
+        labels = ["Benign", "Attack"]
+        add_y = lambda d: d.withColumn("y", F.col("is_attack").cast("double"))
+    else:
+        indexer = StringIndexerModel.load(f"{out}/label_indexer")   # same label order as in training
+        labels = list(indexer.labels)
+        add_y = indexer.transform
+    assert labels[0] == "Benign"
+    model = SparkXGBClassifierModel.load(f"{out}/xgb")
+    if not GPU:
+        model.set(model.getParam("device"), "cpu")
+    for subset, cond in SUBSETS.items():
+        t0 = time.time()
+        d = held if cond is None else held.filter(cond)
+        pred = (model.transform(assembler.transform(add_y(d)).select("features", "y"))
+                     .select("y", "prediction", *(["probability"] if task == "binary" else [])).cache())
+        cm = pred.groupBy("y", "prediction").count().toPandas()
+        m = metrics_from_cm(cm, labels)
+        if task == "binary":
+            b = BCE(labelCol="y", rawPredictionCol="probability")
+            m["roc_auc"] = b.evaluate(pred, {b.metricName: "areaUnderROC"})
+            m["pr_auc"] = b.evaluate(pred, {b.metricName: "areaUnderPR"})
+        pred.unpersist()
+        rows.append({"task": task, "subset": subset, "n_rows": int(cm["count"].sum()),
+                     "minutes": round((time.time() - t0) / 60, 1), **m})
+        names = dict(enumerate(labels))
+        cms.append(cm.assign(true=cm["y"].astype(int).map(names), pred=cm["prediction"].astype(int).map(names),
+                             task=task, subset=subset)[["task", "subset", "true", "pred", "count"]])
+        print(f"{task:6s} {subset:15s} rows {rows[-1]['n_rows']:>11,}  macro-F1 {m['macro_f1']:.4f}  "
+              f"Benign FPR {m['benign_fpr']:.4f}  min recall {m['min_recall']:.4f} ({m['min_recall_class']})")
+results = pd.DataFrame(rows)
+results.to_csv(f"{V2}/reports/full_test_results.csv", index=False)
+pd.concat(cms).to_csv(f"{V2}/reports/full_test_confusion.csv", index=False)"""
+FT_COMPARE = """# Same model: test_natural (2.2M sample) next to the full held-out data
+tn = pd.read_csv(f"{V2}/reports/test_results.csv").query("model == 'xgb' and test_set == 'test_natural'")
+tn = tn.assign(subset="test_natural")[["task", "subset", "n_rows", "macro_f1", "benign_fpr", "min_recall", "min_recall_class"]]
+display(pd.concat([tn, results[tn.columns]]).sort_values(["task", "subset"]).round(4))
+f1 = [c for c in results.columns if c.startswith("f1_") and c not in ("f1_Attack",)]
+display(results.query("task == 'multi'").set_index("subset")[f1].T.round(3))"""
+save("v2_05_full_test", [
+    md("# v2 Phase 5: Final model on the full data\nThe final model (XGBoost on `v2_domain`, binary and multi) on **every cleaned flow that was not used for training or validation**, about 41.6M flows with the real class mix. A second score uses only flows whose 46 feature values never appear in train, because about a third of test rows share their feature vector with a training row (`overlap_v2_domain.csv`).\n\nStops if held-out = clean - train - val does not hold. Runtime: L4 High-RAM (about 45-60 min). Outputs: `v2/reports/full_test_*.csv`."),
+    *SETUP,
+    md("## Held-out data"), code(FT_PREP),
+    md("## Metrics"), code(FT_METRICS),
+    md("## Evaluate"), code(FT_EVAL),
+    md("## Compare with test_natural"), code(FT_COMPARE),
+])
+
 # ---------------- v2_04_interpretation ----------------
 ns = {}
 exec(open("notebooks_v2/_shared/p8.py").read(), ns)
