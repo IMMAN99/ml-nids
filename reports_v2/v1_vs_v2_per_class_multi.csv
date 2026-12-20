@@ -1,0 +1,13 @@
+version,v1,v1,v2
+run,domain42,domain50,v2_domain
+f1_Benign,0.95,0.999,0.991
+f1_Attack,,,
+f1_DDoS_HOIC,0.666,1.0,0.968
+f1_DoS_HULK,0.998,0.988,0.999
+f1_DDoS_LOIC_HTTP,1.0,1.0,1.0
+f1_Bot,0.111,0.984,0.67
+f1_Brute_Force_FTP,1.0,1.0,0.823
+f1_Brute_Force_SSH,0.669,1.0,0.999
+f1_DoS_SlowHTTP,1.0,1.0,0.598
+f1_DoS_Golden_Eye,0.999,0.999,0.999
+f1_DoS_Slowloris,0.049,0.347,0.022
