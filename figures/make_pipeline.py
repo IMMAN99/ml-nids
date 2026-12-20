@@ -2,11 +2,11 @@
 import cairosvg
 from xml.sax.saxutils import escape
 
-W, H = 1400, 1880
+W, H = 1400, 2060
 C = {  # fill, stroke
     "data": ("#E3EEFB", "#2F6FB5"), "prep": ("#E2F3F0", "#23857A"), "feat": ("#E2F3F0", "#23857A"),
     "check": ("#F1E9F7", "#7A4A9E"), "eval": ("#F1E9F7", "#7A4A9E"), "result": ("#E5F4E3", "#3C8A35"),
-    "future": ("#F4F4F4", "#9A9A9A"), "test": ("#FFF6E5", "#B7791F"),
+    "future": ("#F4F4F4", "#9A9A9A"), "leak": ("#FBEAEA", "#B83232"), "test": ("#FFF6E5", "#B7791F"),
 }
 out = []
 
@@ -24,7 +24,7 @@ def box(x, y, w, h, kind, title, lines=(), bold=False, dashed=False, size=15, ts
 def arrow(points, color="#334155", dashed=False, label=None, lx=0, ly=0):
     d = "M " + " L ".join(f"{px} {py}" for px, py in points)
     dash = ' stroke-dasharray="9 7"' if dashed else ""
-    mk = {"#334155": "a", "#7A4A9E": "p", "#B7791F": "o"}[color]
+    mk = {"#334155": "a", "#7A4A9E": "p", "#B7791F": "o", "#B83232": "r"}[color]
     out.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="2.5"{dash} marker-end="url(#{mk})"/>')
     if label:
         out.append(f'<text x="{lx}" y="{ly}" font-size="14" fill="{color}" font-style="italic">{escape(label)}</text>')
@@ -33,7 +33,7 @@ def arrow(points, color="#334155", dashed=False, label=None, lx=0, ly=0):
 # title and legend
 out.append('<text x="60" y="58" font-size="30" font-weight="bold" fill="#1F2933">ML-NIDS pipeline</text>')
 out.append('<text x="60" y="88" font-size="16" fill="#52606D">BCCC-CSE-CIC-IDS2018 · PySpark 4.0 MLlib + XGBoost on Google Colab</text>')
-lg = [("#334155", False, "data flow"), ("#7A4A9E", True, "diagnosis feeds back"), ("#B7791F", True, "test sets held out until evaluation")]
+lg = [("#334155", False, "data flow"), ("#7A4A9E", True, "diagnosis feeds back"), ("#B7791F", True, "test sets held out until evaluation"), ("#B83232", True, "leak fix (v2)")]
 for i, (col, dsh, txt) in enumerate(lg):
     y = 40 + i * 26
     arrow([(900, y), (950, y)], col, dsh)
@@ -62,9 +62,11 @@ box(860, 793, 440, 104, "test", "Test sets", ["test_balanced · test_natural", "
 # feature sets
 out.append(f'<rect x="60" y="962" width="740" height="196" rx="14" fill="#F7FBFA" stroke="#23857A" stroke-width="2"/>')
 out.append('<text x="80" y="992" font-size="19" font-weight="bold" fill="#1F2933">Feature sets (chosen on train only)</text>')
-box(80, 1008, 300, 132, "feat", "Domain 42 (Round 1)", ["42 columns chosen per attack", "from domain knowledge"], size=14, tsize=17)
-box(460, 1008, 320, 132, "feat", "Domain 50 (Round 2, main)", ["domain 42 + 8 columns that", "separate the confused classes", "(picked by importance ranking)"], bold=True, size=14, tsize=17)
-arrow([(382, 1074), (456, 1074)])
+box(80, 1008, 200, 132, "feat", "Domain 42", ["Round 1: 42 columns", "chosen per attack", "from domain knowledge"], size=14, tsize=17)
+box(320, 1008, 210, 132, "feat", "Domain 50", ["Round 2: domain 42", "+ 8 columns that split", "the confused classes"], size=14, tsize=17)
+box(570, 1008, 215, 132, "feat", "Leak-safe 46", ["Round 3 (main):", "domain 50 minus 4", "time-gap columns"], bold=True, size=14, tsize=17)
+arrow([(282, 1074), (316, 1074)])
+arrow([(532, 1074), (566, 1074)])
 
 box(X, 1200, BW, 130, "prep", "5 · Training and tuning", [
     "StringIndexer · class weights from train",
@@ -82,11 +84,20 @@ box(X, 1380, BW, 150, "eval", "6 · Evaluation on both test sets", [
     "per-class precision / recall · confusion matrices",
     "comparison with Shafi et al. 2025, Table 6",
 ])
-box(X, 1570, BW, 128, "result", "Main model: XGBoost on domain 50", [
-    "binary macro-F1 0.9995 / 0.9992 · false alarms 0.03%",
-    "multi macro-F1 0.9926 / 0.9315  (balanced / natural)",
+box(X, 1570, BW, 128, "result", "Main model: XGBoost on leak-safe 46", [
+    "binary macro-F1 0.9993 / 0.9987  (balanced / natural)",
+    "multi macro-F1 0.8263 / 0.8068",
+    "(leaky domain 50: multi 0.9926 / 0.9315)",
 ], bold=True)
-box(X, 1738, BW, 92, "prep", "7 · Interpretation", ["Decision Tree rules · feature importance per attack"])
+box(X, 1738, BW, 114, "prep", "7 · Interpretation", ["Decision Tree rules · feature importance per attack",
+    "found Unix capture dates in tree thresholds"])
+box(860, 1820, 440, 196, "leak", "Leak check (v2)", [
+    "18 time-gap columns hold the row's",
+    "capture time when no gap exists;",
+    "attacks ran on separate days → label leak",
+    "drop them (4 were in domain 50)",
+    "day test: 0.35 → 0.20 (chance 0.10)",
+])
 box(860, 1570, 440, 160, "future", "Future work (not built)", [
     "model registry and deployment",
     "real-time inference on live traffic",
@@ -106,11 +117,14 @@ arrow([(X + BW, 1265), (856, 1265)], "#7A4A9E", True)
 arrow([(1080, 1190), (1080, 1060), (804, 1060)], "#7A4A9E", True, "add separating columns", 870, 1052)
 # evaluation -> overlap check
 arrow([(X + BW, 1442), (856, 1442)], "#7A4A9E", True)
+# leak found in interpretation -> leak check -> leak-safe feature set
+arrow([(X + BW, 1795), (830, 1795), (830, 1900), (856, 1900)], "#B83232", True)
+arrow([(1300, 1918), (1370, 1918), (1370, 1120), (789, 1120)], "#B83232", True, "drop date columns", 1150, 1112)
 
 svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="DejaVu Sans, Arial, sans-serif">'
        '<defs>' + "".join(
            f'<marker id="{k}" markerUnits="userSpaceOnUse" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto"><path d="M0,0 L12,6 L0,12 z" fill="{c}"/></marker>'
-           for k, c in [("a", "#334155"), ("p", "#7A4A9E"), ("o", "#B7791F")]) +
+           for k, c in [("a", "#334155"), ("p", "#7A4A9E"), ("o", "#B7791F"), ("r", "#B83232")]) +
        f'</defs><rect width="{W}" height="{H}" fill="white"/>' + "".join(out) + "</svg>")
 open("figures/pipeline.svg", "w").write(svg)
 cairosvg.svg2png(bytestring=svg.encode(), write_to="figures/pipeline.png", output_width=W * 2)
