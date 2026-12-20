@@ -367,6 +367,7 @@ def metrics_from_cm(cm, labels):
     for i, l in enumerate(labels):
         m[f"precision_{l}"], m[f"recall_{l}"], m[f"f1_{l}"] = prec[i], rec[i], f1[i]
     m["macro_f1"] = f1.mean()
+    m["macro_f1_present"] = f1[row > 0].mean()       # classes with no true rows in this subset left out
     m["weighted_f1"] = (f1 * row).sum() / row.sum()
     m["accuracy"] = tp.sum() / M.sum()
     m["min_recall"], m["min_recall_class"] = rec.min(), labels[int(rec.argmin())]
