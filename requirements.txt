@@ -1,0 +1,9 @@
+# Runs on Google Colab (L4 GPU runtime). Each notebook installs these itself.
+pyspark==4.0.*
+xgboost
+huggingface_hub
+numpy
+pandas
+matplotlib
+seaborn
+scikit-learn

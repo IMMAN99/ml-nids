@@ -415,8 +415,8 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 **Goal:** submit a complete, reproducible project.
 **Owner:** Both | report draft Dec 20, report final + slides + rehearsal Dec 21, submit and present **Dec 22**
 
-- [ ] Each owner writes their report section in the same week they finish the phase
-- [ ] Final report sections:
+- [x] Each owner writes their report section in the same week they finish the phase
+- [x] Final report sections (English and Persian report drafts, Dec 21):
   - introduction
   - dataset and data challenges
   - architecture diagram
@@ -428,12 +428,12 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
   - interpretation
   - limitations
   - future work
-- [ ] Slides (12–15) built from the `figures/` charts; one backup slide set with notebook screenshots
+- [x] Slides (Dec 21): full deck (32 slides, about 18 min) and 10-minute deck (12 slides, 5 min each), scripts in English and Persian in `presentation/`
 - [ ] Rehearse twice (Dec 21); split speaking time evenly; prepare answers to likely questions (accuracy, leakage, sampling validity, single-node Spark)
-- [ ] Repo cleanup:
-  - `README.md` with run order
+- [x] Repo cleanup (Dec 21):
+  - `README.md` with results, repo map and run order; `docs/RESULTS_FACT_SHEET.md` with every number
   - notebooks committed with outputs
-  - `src/` modules imported by the notebooks
+  - shared code lives in `notebooks_v2/_shared/` (no separate `src/`)
   - no data or model files in Git
 - [ ] Tag the final commit `v1.0`
 
@@ -513,7 +513,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 
 ## 10. Final Deliverables Checklist
 
-- [ ] `PROJECT_PLAN.md` and `README.md` (run instructions, notebook order)
+- [x] `PROJECT_PLAN.md` and `README.md` (run instructions, notebook order)
 - [ ] Notebooks `00`–`08`, committed with outputs
 - [ ] `src/` modules used by the notebooks
 - [ ] `reports/`:
@@ -533,7 +533,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
   - comparison chart
 - [ ] Saved models on Drive (DT, RF, XGBoost; binary and multi-class)
 - [ ] Final report (PDF)
-- [ ] Presentation slides plus a backup slide set
+- [x] Presentation slides: full deck plus a 10-minute deck (`presentation/`)
 - [ ] Repo tagged `v1.0`
 
 **Future work** (out of scope): run on a multi-node Spark cluster; test deep-learning models; real-time scoring on streaming flows.

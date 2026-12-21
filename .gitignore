@@ -224,3 +224,8 @@ __marimo__/
 
 data/
 *.parquet
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+~$*
