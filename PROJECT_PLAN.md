@@ -9,7 +9,7 @@
 | **Instructor** | Dr. Reza Ravanmehr |
 | **Teaching Assistant** | Ms. Mina Mashayekhi |
 | **Team** | Iman Nazer Masouleh, Taha Afshari |
-| **Final deadline** | Tuesday, December 22, 2026: report, repo and presentation (moved from Dec 29 on Dec 18) |
+| **Final deadline** | Tuesday, December 22, 2026: report, repo and presentation |
 
 ## 1. Abstract
 
