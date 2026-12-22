@@ -11,6 +11,13 @@
 | **Team** | Iman Nazer Masouleh, Taha Afshari |
 | **Final deadline** | Tuesday, December 22, 2026: report, repo and presentation |
 
+> **Status: project completed.** Submitted on December 22, 2026 (commit `231837f`). Final model: XGBoost on the leak-safe 46 features. Final numbers: [`docs/RESULTS_FACT_SHEET.md`](docs/RESULTS_FACT_SHEET.md).
+>
+> This file is kept as the working plan and run log. It was closed on December 23, 2026: each box that was still open now says what happened. Of those 41 boxes, 17 were done and are ticked; 24 stay open with a note ("not done", "partly done" or "replaced by").
+>
+> - **Saved outputs:** `notebooks/03_features` and seven notebooks in `notebooks/archive/` have them. The v2 notebooks have none; their results are the CSV files in `reports_v2/`.
+> - **Planned but never created:** `src/`, `models/README.md`, `data/README.md`, `05_models.ipynb`, `06_evaluation.ipynb`, `07_interpretation.ipynb`, `model_comparison.csv`, `training_times.csv`, `dt_rules.txt`, `importance_rf.png` and `importance_xgb.png`. The real file tree is in the [README](README.md).
+
 ## 1. Abstract
 
 This project builds a scalable PySpark pipeline that analyzes the BCCC-CSE-CIC-IDS2018 network-flow dataset (48,182,782 flows, 323 columns, 14 labels) and trains tree-based machine-learning models to detect malicious traffic. We solve two tasks: binary detection (Benign vs. Attack) and multi-class attack classification. The pipeline runs on Google Colab with PySpark MLlib. It covers leakage-free preprocessing, feature selection that ranks and marks the most useful flow features, and imbalance-aware training of Decision Tree, Random Forest and XGBoost models. Models are compared on per-class Recall, macro-F1 and False Positive Rate rather than accuracy.
@@ -96,6 +103,8 @@ A model that predicts `Benign` for every flow scores **89.4% accuracy** and dete
 
 ## 4. Repository Structure
 
+> Planned structure. The real one is in the [README](README.md).
+
 ```text
 ml-nids/
 ├── README.md                  # project summary + how to run
@@ -166,8 +175,8 @@ models/*
 - [x] Taha: add a shortcut to the shared folder in his own My Drive; set `BASE = "/content/drive/MyDrive/ML-NIDS"`
 - [x] Verify the runtime (`nproc`, `free -h`, `df -h`, `java -version`)
 - [x] Install `pyspark==4.0.*`, `xgboost`, `huggingface_hub`
-- [ ] Move setup code into `src/spark_session.py` and `src/data_io.py`
-- [ ] Create branch protection on `main` (PR required)
+- [ ] Move setup code into `src/spark_session.py` and `src/data_io.py` → **Replaced by** a shared setup cell in every notebook and the helpers in `notebooks_v2/_shared/`.
+- [ ] Create branch protection on `main` (PR required) → **Not done.**
 
 ```python
 from pyspark.sql import SparkSession
@@ -274,14 +283,14 @@ df = (df.drop(*IDS)
 **Phase 4b: data-driven selection (`notebooks/03_features.ipynb`, CPU High-RAM)**
 
 **Run Dec 15** (with the full re-run of Phases 0–5 and Round 1, all results identical to the first run): 316 columns → **58 kept** (8 data + domain, 32 data only, 18 domain with low importance), 258 dropped. 16 of the domain 42 dropped (11 low importance, 5 correlated). `fwd_init_win_bytes` ranks 7th. Output: `reports/feature_report.csv`, `figures/feature_importance.png`, `figures/feature_attack_heatmap.png`. Still to do: write-down, and re-run `04b` with the kept list.
-- [ ] Variance filter: drop constant columns (`stddev == 0`)
-- [ ] Correlation filter on a stratified sample (~20k rows per class, sentinel `-1e9` treated as missing): for each pair with |r| > 0.95, drop one (a domain feature is kept over a non-domain one)
-- [ ] Rank the remaining features with Random Forest `featureImportances` (10 classes), cross-checked with an ANOVA F-test
-- [ ] Per-attack relevance: one-vs-Benign RFs, top 10 features per attack
-- [ ] Compare with the domain 42: chosen by both = keep; data only = add; domain only with no importance = drop or keep with a reason
-- [ ] `reports/feature_report.csv` with columns `column | status | reason | in_domain_42 | importance_rank | anova_rank | top_attacks`
-- [ ] Charts: `feature_importance.png` (top 20, domain features highlighted) and `feature_attack_heatmap.png`
-- [ ] Update sections 2 and 4 of the Phase 4a document with the measured top features per class
+- [x] Variance filter: drop constant columns (`stddev == 0`) → Done in `03_features` (step 1).
+- [x] Correlation filter on a stratified sample (~20k rows per class, sentinel `-1e9` treated as missing): for each pair with |r| > 0.95, drop one (a domain feature is kept over a non-domain one) → Done in `03_features` (step 2).
+- [x] Rank the remaining features with Random Forest `featureImportances` (10 classes), cross-checked with an ANOVA F-test → Done in `03_features` (step 3).
+- [x] Per-attack relevance: one-vs-Benign RFs, top 10 features per attack → Done in `03_features` (step 4).
+- [x] Compare with the domain 42: chosen by both = keep; data only = add; domain only with no importance = drop or keep with a reason → Done in `03_features` (step 5).
+- [x] `reports/feature_report.csv` with columns `column | status | reason | in_domain_42 | importance_rank | anova_rank | top_attacks`
+- [x] Charts: `feature_importance.png` (top 20, domain features highlighted) and `feature_attack_heatmap.png`
+- [ ] Update sections 2 and 4 of the Phase 4a document with the measured top features per class → **Not done.** The document still marks some values as "to do in Phase 4b".
 
 **Deliverables:** `docs/PHASE_4A_FEATURE_SELECTION.md` (readable on GitHub), `docs/Phase_4a_Feature_Selection_domain.docx`, `reports/features_domain42.csv`, `notebooks/03_features.ipynb`, `reports/feature_report.csv`, the two figures.
 
@@ -296,7 +305,7 @@ df = (df.drop(*IDS)
   - cap `DDoS_HOIC` and `DoS_HULK` at ~300k each
   - Benign ~1–1.5M
 - [x] Split the working set 70/15/15 within each class → `train`, `val`, `test_balanced`
-- [ ] Class-weight column (`weightCol`) computed from `train` at the start of Phase 6: `total / (k × count_c)`; also test a square-root-softened version
+- [ ] Class-weight column (`weightCol`) computed from `train` at the start of Phase 6: `total / (k × count_c)`; also test a square-root-softened version → **Partly done.** Weights from `train` are used in every model; the square-root version was coded (`SQRT_WEIGHTS`) but never run.
 - [x] Save all splits to `ML-NIDS/processed/splits` on Drive as one parquet partitioned by `split` (runs in `02_clean.ipynb`, same session as cleaning, because the full cleaned data only exists on Colab's local disk)
 - [x] Record class counts for every split in `reports/split_summary.csv`
 - [x] SMOTE is **not used**:
@@ -329,16 +338,16 @@ train = train.withColumn("weight", mapping[F.col("label")])
   - 58 features: binary XGB macro-F1 0.9997 (Benign FPR 0.04%), DT 0.9995, RF 0.9987; multi-class XGB 0.9988 (FPR 0.05%, every class F1 >= 0.989), DT 0.9862, RF 0.9696
   - without both window columns (56 features, RF): binary 0.9918 (FPR 1.6%, up from 0.17%), multi-class 0.9692 (same as with them, 0.9696); DoS_Slowloris F1 drops to 0.77, DDoS_HOIC 0.96, Bot 0.975
   - the Round 1 ceiling is gone; the window columns help mainly for Benign vs attack. Still to check on test sets (Phase 7), and why the header-byte features separate the classes (TCP options can also be OS-specific)
-- [ ] Assemble the features of each round with `VectorAssembler` inside a `Pipeline`
-- [ ] **Decision Tree** (`DecisionTreeClassifier`, `weightCol`): baseline; tune `maxDepth` and `minInstancesPerNode`
-- [ ] **Random Forest** (`RandomForestClassifier`, `weightCol`): tune `numTrees`, `maxDepth` and `featureSubsetStrategy`
-- [ ] **XGBoost** (`SparkXGBClassifier`):
+- [ ] Assemble the features of each round with `VectorAssembler` inside a `Pipeline` → **Replaced by** using `VectorAssembler` directly, without a `Pipeline`.
+- [x] **Decision Tree** (`DecisionTreeClassifier`, `weightCol`): baseline; tune `maxDepth` and `minInstancesPerNode` → 4 settings: `reports*/val_results_*.csv`.
+- [ ] **Random Forest** (`RandomForestClassifier`, `weightCol`): tune `numTrees`, `maxDepth` and `featureSubsetStrategy` → **Partly done.** `numTrees` and `maxDepth` were tuned (4 settings); `featureSubsetStrategy` stayed at `sqrt`.
+- [x] **XGBoost** (`SparkXGBClassifier`): → 4 settings. Both tasks use `weight_col`; `scale_pos_weight` was replaced by it.
   - binary: use `scale_pos_weight = n_benign / n_attack`
   - multi-class: use `weight_col="weight"` (`scale_pos_weight` applies to binary only)
-- [ ] Tune with `TrainValidationSplit` on `val`, ≤ 6 combinations per model
-- [ ] Run training on the L4 runtime; start long runs overnight; save each model to Drive in the same cell
-- [ ] Log the training time of every model
-- [ ] Save the fitted pipelines to `ML-NIDS/models/` on Drive
+- [ ] Tune with `TrainValidationSplit` on `val`, ≤ 6 combinations per model → **Replaced by** a manual grid of 4 settings per model, chosen by macro-F1 on `val`.
+- [ ] Run training on the L4 runtime; start long runs overnight; save each model to Drive in the same cell → **Partly done.** XGBoost ran on the L4 GPU. Only the best setting of each model was saved, and overnight runs are not recorded.
+- [x] Log the training time of every model → Column `train_minutes` in `reports*/val_results_*.csv`.
+- [ ] Save the fitted pipelines to `ML-NIDS/models/` on Drive → **Replaced by** saving the best models and the label indexer. They are no longer on Drive.
 
 ```python
 from xgboost.spark import SparkXGBClassifier
@@ -356,15 +365,15 @@ model.write().overwrite().save(f"{BASE}/models/xgb_multiclass")
 **Goal:** compare all models fairly and measure realistic false-alarm rates.
 **Owner:** Iman | **Weeks:** W5, done by **Dec 24**
 
-- [ ] Score every model on `test_balanced` and on `test_natural`
-- [ ] Report per class: Precision, Recall, F1; overall: macro-F1, weighted-F1, FPR (Benign); binary only: ROC-AUC, PR-AUC
-- [ ] Confusion-matrix heatmaps (normalized by row) for the best binary and the best multi-class model
-- [ ] Build the comparison table: model × task × macro-F1 × min class Recall × FPR × train time
-- [ ] Experiment B: compare three feature sets on the same models (metrics and runtime): domain 42 (Round 1), data-driven (Round 2), all ~316 cleaned features
-- [ ] Experiment A (if time allows): with vs. without `dst_port`
-- [ ] Scalability notes: runtime of each pipeline stage; how it would change on a cluster (only `master` and resource configs change)
-- [ ] Error analysis: which classes get confused, and why
-- [ ] Compare our per-class F1 with the paper's Table 6 (Benign 0.94, Bot 0.99, HULK 0.84, GoldenEye 0.93, LOIC-HTTP 0.90, SlowHTTP 0.92, Slowloris 0.97, HOIC 0.93, FTP 0.99, SSH 0.98)
+- [x] Score every model on `test_balanced` and on `test_natural` → `reports/test_results.csv`, `reports_v2/test_results.csv`. The failed `domain50_timefix` run was scored on `val` only.
+- [x] Report per class: Precision, Recall, F1; overall: macro-F1, weighted-F1, FPR (Benign); binary only: ROC-AUC, PR-AUC → Same two files.
+- [x] Confusion-matrix heatmaps (normalized by row) for the best binary and the best multi-class model → v1 rounds: `figures/cm_*.png`. Final model: Figures 1 and 2 of the report, counts in `reports_v2/confusion_matrices.csv`.
+- [ ] Build the comparison table: model × task × macro-F1 × min class Recall × FPR × train time → **Replaced by** `test_results.csv` (scores) and `train_minutes` in `val_results_*.csv` (times).
+- [ ] Experiment B: compare three feature sets on the same models (metrics and runtime): domain 42 (Round 1), data-driven (Round 2), all ~316 cleaned features → **Partly done.** Domain 42, the data-driven 58, domain 50 and the leak-safe 46 were compared. No model was trained on all 316 features.
+- [ ] Experiment A (if time allows): with vs. without `dst_port` → **Not done.**
+- [ ] Scalability notes: runtime of each pipeline stage; how it would change on a cluster (only `master` and resource configs change) → **Not done.** Only training and scoring times were saved.
+- [x] Error analysis: which classes get confused, and why → `docs/RESULTS_FACT_SHEET.md`, sections 6 and 7.
+- [x] Compare our per-class F1 with the paper's Table 6 (Benign 0.94, Bot 0.99, HULK 0.84, GoldenEye 0.93, LOIC-HTTP 0.90, SlowHTTP 0.92, Slowloris 0.97, HOIC 0.93, FTP 0.99, SSH 0.98) → `docs/RESULTS_FACT_SHEET.md`, section 10.
 
 ```python
 from pyspark.ml.evaluation import MulticlassClassificationEvaluator as MCE
@@ -404,10 +413,10 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 
 > Dec 19: interpret the **domain50** models (main feature set). Raw inputs already on Drive: `reports/dt_rules_domain50_{binary,multi}.txt`, `reports/rf_importance_domain50_{binary,multi}.csv`. Also explain the multi-class test_natural errors (Benign → DoS_HULK 2,280, DoS_Slowloris 1,472, Bot 460).
 
-- [ ] Export the Decision Tree rules (`toDebugString`) and turn the top branches into readable If-Then rules
-- [ ] Feature importance plots for RF and XGBoost; compare them with the Phase 4 ranking
-- [ ] Link the important features to attack behavior (e.g. SYN/IAT features for DoS, payload features for Brute Force)
-- [ ] Summarize interpretability vs. performance trade-offs across the three models
+- [x] Export the Decision Tree rules (`toDebugString`) and turn the top branches into readable If-Then rules → `reports_v2/dt_rules_v2_domain_*_top.txt`.
+- [ ] Feature importance plots for RF and XGBoost; compare them with the Phase 4 ranking → **Partly done.** Random Forest plots exist (`figures/importance_v2_domain_*.png`); there is no XGBoost plot and no comparison with the Phase 4 ranking.
+- [ ] Link the important features to attack behavior (e.g. SYN/IAT features for DoS, payload features for Brute Force) → **Partly done.** The Phase 4a document links the 42 chosen features to attacks; the final top features are listed but not explained per attack.
+- [ ] Summarize interpretability vs. performance trade-offs across the three models → **Not done.**
 
 **Deliverables:** `07_interpretation.ipynb`, `reports/dt_rules.txt`, `figures/importance_rf.png`, `figures/importance_xgb.png`.
 
@@ -429,13 +438,13 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
   - limitations
   - future work
 - [x] Slides (Dec 22): 35-slide deck (30 plus 5 backup) as an animated web page and a PDF in `presentation/`
-- [ ] Rehearse twice (Dec 21); split speaking time evenly; prepare answers to likely questions (accuracy, leakage, sampling validity, single-node Spark)
+- [ ] Rehearse twice (Dec 21); split speaking time evenly; prepare answers to likely questions (accuracy, leakage, sampling validity, single-node Spark) → **Not done.**
 - [x] Repo cleanup (Dec 21):
   - `README.md` with results, repo map and run order; `docs/RESULTS_FACT_SHEET.md` with every number
-  - notebooks committed with outputs
+  - notebooks committed, most of them without saved outputs (corrected Dec 23)
   - shared code lives in `notebooks_v2/_shared/` (no separate `src/`)
   - no data or model files in Git
-- [ ] Tag the final commit `v1.0`
+- [ ] Tag the final commit `v1.0` → **Not done yet.** Planned with the `v1.0` release.
 
 **Deliverables:** final report (PDF), slides, tagged repo.
 
@@ -514,9 +523,9 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 ## 10. Final Deliverables Checklist
 
 - [x] `PROJECT_PLAN.md` and `README.md` (run instructions, notebook order)
-- [ ] Notebooks `00`–`08`, committed with outputs
-- [ ] `src/` modules used by the notebooks
-- [ ] `reports/`:
+- [ ] Notebooks `00`–`08`, committed with outputs → **Replaced by** `notebooks/00`–`05` and `notebooks_v2/v2_00`–`v2_05`. Most have no saved outputs: see the status at the top.
+- [ ] `src/` modules used by the notebooks → **Replaced by** `notebooks_v2/_shared/`.
+- [ ] `reports/`: → **Partly done.** `model_comparison.csv` was replaced by `test_results.csv`, `training_times.csv` by `train_minutes` in `val_results_*.csv`, and `dt_rules.txt` by `dt_rules_*.txt`.
   - `label_counts.csv`
   - `quality_report.csv`
   - `cleaning_summary.csv`
@@ -525,16 +534,16 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
   - `model_comparison.csv`
   - `training_times.csv`
   - `dt_rules.txt`
-- [ ] `figures/`:
+- [ ] `figures/`: → **Partly done.** All exist except the comparison chart.
   - class distribution
   - feature importance
   - feature × attack heatmap
   - confusion matrices
   - comparison chart
-- [ ] Saved models on Drive (DT, RF, XGBoost; binary and multi-class)
-- [ ] Final report (PDF)
+- [ ] Saved models on Drive (DT, RF, XGBoost; binary and multi-class) → **No longer available.** The models were trained, saved and evaluated, but are not on Drive any more.
+- [x] Final report (PDF) → `docs/report/`, English and Persian.
 - [x] Presentation slides: HTML and PDF (`presentation/`)
-- [ ] Repo tagged `v1.0`
+- [ ] Repo tagged `v1.0` → **Not done yet.** Planned with the `v1.0` release.
 
 **Future work** (out of scope): run on a multi-node Spark cluster; test deep-learning models; real-time scoring on streaming flows.
 
