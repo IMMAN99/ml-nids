@@ -428,7 +428,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
   - interpretation
   - limitations
   - future work
-- [x] Slides (Dec 21): full deck (32 slides, about 18 min) and 10-minute deck (12 slides, 5 min each), scripts in English and Persian in `presentation/`
+- [x] Slides (Dec 22): 35-slide deck (30 plus 5 backup) as an animated web page and a PDF in `presentation/`
 - [ ] Rehearse twice (Dec 21); split speaking time evenly; prepare answers to likely questions (accuracy, leakage, sampling validity, single-node Spark)
 - [x] Repo cleanup (Dec 21):
   - `README.md` with results, repo map and run order; `docs/RESULTS_FACT_SHEET.md` with every number
@@ -533,7 +533,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
   - comparison chart
 - [ ] Saved models on Drive (DT, RF, XGBoost; binary and multi-class)
 - [ ] Final report (PDF)
-- [x] Presentation slides: full deck plus a 10-minute deck (`presentation/`)
+- [x] Presentation slides: HTML and PDF (`presentation/`)
 - [ ] Repo tagged `v1.0`
 
 **Future work** (out of scope): run on a multi-node Spark cluster; test deep-learning models; real-time scoring on streaming flows.

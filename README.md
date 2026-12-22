@@ -47,7 +47,7 @@ Every number, with its source file: [`docs/RESULTS_FACT_SHEET.md`](docs/RESULTS_
 │   ├── PROJECT_EXPLAINED_FA.md  the whole project explained in Persian
 │   ├── PHASE_4A_FEATURE_SELECTION.md (+ .docx)  the Domain 42 feature choice
 │   └── V2_PROMPT.md           the work brief for the v2 re-run
-└── presentation/              speaker scripts (full and 10-minute, English and Persian) and deck links
+└── presentation/              slide deck (35 slides) as an animated web page and a PDF
 ```
 
 `reports_v2/v1_vs_v2.csv` is the before-and-after table. `reports/*data*` files belong to an earlier 58-feature experiment that was dropped from the final story; they are kept for the record.
@@ -67,7 +67,10 @@ Final report: [English](docs/report/REPORT_EN.md) · [فارسی](docs/report/RE
 
 ## Presentation
 
-Full deck (32 slides, about 18 minutes) and 10-minute deck (12 slides, 5 minutes per speaker), with scripts in English and Persian: see [`presentation/`](presentation/README.md).
+35 slides (30 plus 5 backup), in [`presentation/`](presentation/):
+
+- [ML-NIDS Presentation.pdf](presentation/ML-NIDS%20Presentation.pdf): opens directly on GitHub.
+- [ML-NIDS Presentation.html](presentation/ML-NIDS%20Presentation.html): animated version. Download it and open it in a browser; it works offline and by touch.
 
 ## Reference
 
