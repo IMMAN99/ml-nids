@@ -43,7 +43,7 @@ Every number, with its source file: [`docs/RESULTS_FACT_SHEET.md`](docs/RESULTS_
 ├── figures/                   EDA plots, confusion matrices, importance plots, pipeline diagram
 ├── docs/
 │   ├── RESULTS_FACT_SHEET.md  all numbers in one page
-│   ├── report/                final report in English and Persian (Markdown and Word)
+│   ├── report/                final report in English and Persian (PDF, Markdown and Word)
 │   ├── PROJECT_EXPLAINED_FA.md  the whole project explained in Persian
 │   ├── PHASE_4A_FEATURE_SELECTION.md (+ .docx)  the Domain 42 feature choice
 │   └── V2_PROMPT.md           the work brief for the v2 re-run
@@ -64,6 +64,8 @@ Data and parquet files are not stored in this repository (`.gitignore`).
 ## Report
 
 Final report: [English](docs/report/REPORT_EN.md) · [فارسی](docs/report/REPORT_FA.md) (Word copies alongside).
+
+Full report with every model, setting and confusion matrix (PDF): [English](docs/report/ML-NIDS%20Report%20EN.pdf) · [فارسی](docs/report/ML-NIDS%20Report%20FA.pdf).
 
 ## Presentation
 
