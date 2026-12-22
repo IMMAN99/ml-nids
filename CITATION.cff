@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "If you use this project, please cite it as below."
+title: "ML-NIDS: leak-safe network intrusion detection at 44-million-flow scale"
+type: software
+authors:
+  - family-names: "Nazer Masouleh"
+    given-names: "Iman"
+  - family-names: "Afshari"
+    given-names: "Taha"
+repository-code: "https://github.com/IMMAN99/ml-nids"
+license: MIT
+keywords:
+  - intrusion detection
+  - network security
+  - big data
+  - PySpark
+  - XGBoost
+  - data leakage
+references:
+  - type: article
+    title: "Toward Generating a Large Scale Intrusion Detection Dataset and Intruders Behavioral Profiling Using Network and Transportation Layers Traffic Flow Analyzer (NTLFlowLyzer)"
+    authors:
+      - family-names: "Shafi"
+        given-names: "M."
+      - family-names: "Lashkari"
+        given-names: "A. H."
+      - family-names: "Roudsari"
+        given-names: "A. H."
+    journal: "Journal of Network and Systems Management"
+    volume: 33
+    number: 44
+    year: 2025
+    doi: "10.1007/s10922-025-09917-0"
