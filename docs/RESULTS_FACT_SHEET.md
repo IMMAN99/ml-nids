@@ -104,7 +104,7 @@ Main confusions (test_natural): Bot → HOIC 7,043 of 14,292 (49%); SlowHTTP →
 - Binary: `bwd_init_win_bytes` 0.170, `fwd_mode_header_bytes` 0.070, `max_header_bytes` 0.068, `handshake_duration` 0.063, `packets_count` 0.054.
 - Multi-class: `bwd_mean_header_bytes` 0.076, `std_fwd_packets_delta_len` 0.056, `fwd_mode_header_bytes` 0.052, `fwd_packets_rate` 0.051, `bwd_min_header_bytes` 0.048.
 
-## 10. Comparison with the dataset paper (`reports/paper_comparison.csv`)
+## 10. Comparison with the dataset paper (paper: `reports/paper_comparison.csv`; ours: `reports_v2/test_results.csv`)
 
 Per-class F1, Shafi et al. 2025 vs ours (Leak-safe XGBoost, test_balanced): Benign 0.94 vs 0.99; HULK 0.84 vs 1.00; LOIC 0.90 vs 1.00; GoldenEye 0.93 vs 1.00; SSH 0.98 vs 1.00; HOIC 0.93 vs 0.82; FTP 0.99 vs 0.82; Bot 0.99 vs 0.67; SlowHTTP 0.92 vs 0.60; Slowloris 0.97 vs 0.36. Different splits and feature sets, so this is context, not a contest.
 
