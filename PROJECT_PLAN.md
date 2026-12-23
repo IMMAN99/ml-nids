@@ -13,7 +13,7 @@
 
 > **Status: project completed.** Submitted on December 22, 2026 (commit `231837f`). Final model: XGBoost on the leak-safe 46 features. Final numbers: [`docs/RESULTS_FACT_SHEET.md`](docs/RESULTS_FACT_SHEET.md).
 >
-> This file is kept as the working plan and run log. It was closed on December 23, 2026: each box that was still open now says what happened. Of those 41 boxes, 17 were done and are ticked; 24 stay open with a note ("not done", "partly done" or "replaced by").
+> This file is kept as the working plan and run log. It was closed on December 23, 2026: each box that was still open now says what happened. Of those 41 boxes, 19 were done and are ticked; 22 stay open with a note ("not done", "partly done" or "replaced by").
 >
 > - **Saved outputs:** `notebooks/03_features` and seven notebooks in `notebooks/archive/` have them. The v2 notebooks have none; their results are the CSV files in `reports_v2/`.
 > - **Planned but never created:** `src/`, `models/README.md`, `data/README.md`, `05_models.ipynb`, `06_evaluation.ipynb`, `07_interpretation.ipynb`, `model_comparison.csv`, `training_times.csv`, `dt_rules.txt`, `importance_rf.png` and `importance_xgb.png`. The real file tree is in the [README](README.md).
@@ -444,7 +444,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
   - notebooks committed, most of them without saved outputs (corrected Dec 23)
   - shared code lives in `notebooks_v2/_shared/` (no separate `src/`)
   - no data or model files in Git
-- [ ] Tag the final commit `v1.0` → **Not done yet.** Planned with the `v1.0` release.
+- [x] Tag the final commit `v1.0` → Done with the `v1.0` release (Dec 23).
 
 **Deliverables:** final report (PDF), slides, tagged repo.
 
@@ -543,7 +543,7 @@ benign_fpr = ev.setMetricName("falsePositiveRateByLabel") \
 - [ ] Saved models on Drive (DT, RF, XGBoost; binary and multi-class) → **No longer available.** The models were trained, saved and evaluated, but are not on Drive any more.
 - [x] Final report (PDF) → `docs/report/`, English and Persian.
 - [x] Presentation slides: HTML and PDF (`presentation/`)
-- [ ] Repo tagged `v1.0` → **Not done yet.** Planned with the `v1.0` release.
+- [x] Repo tagged `v1.0` → Done with the `v1.0` release (Dec 23).
 
 **Future work** (out of scope): run on a multi-node Spark cluster; test deep-learning models; real-time scoring on streaming flows.
 
